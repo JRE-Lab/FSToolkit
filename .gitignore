@@ -1,0 +1,21 @@
+bin/
+obj/
+*.user
+.vs/
+publish/
+portable/
+*.log
+audit.db
+audit.db-*
+settings.json
+portable.flag
+
+# build artifacts / packaging
+*.zip
+TestResults/
+USB-*/
+
+# editor / IDE
+.idea/
+*.suo
+*.userprefs

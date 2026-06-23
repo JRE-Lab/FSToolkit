@@ -1,0 +1,24 @@
+# Normalize line endings; keep Windows-native files CRLF
+* text=auto
+
+*.cs        text eol=crlf
+*.xaml      text eol=crlf
+*.csproj    text eol=crlf
+*.sln       text eol=crlf
+*.ps1       text eol=crlf
+*.psm1      text eol=crlf
+*.psd1      text eol=crlf
+*.bat       text eol=crlf
+*.cmd       text eol=crlf
+*.md        text eol=lf
+*.yml       text eol=lf
+*.py        text eol=lf
+
+# Treat these as binary
+*.png       binary
+*.jpg       binary
+*.ico       binary
+*.zip       binary
+*.dll       binary
+*.exe       binary
+*.pdf       binary
