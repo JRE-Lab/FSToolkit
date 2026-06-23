@@ -1,0 +1,23 @@
+FSToolkit.Next
+Copyright (c) 2026 James Elliott. All rights reserved.
+
+This source code is made publicly viewable for reference, evaluation, and
+portfolio purposes only.
+
+No license — express or implied — is granted to any person to use, copy,
+modify, merge, publish, distribute, sublicense, or sell copies of this
+software or its source, in whole or in part, without the prior written
+permission of the copyright holder.
+
+You may view and read this repository. You may not deploy it, incorporate it
+into other works, or redistribute it without permission.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE, AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHOR BE LIABLE FOR ANY CLAIM, DAMAGES, OR OTHER LIABILITY ARISING FROM THE
+USE OF, OR INABILITY TO USE, THE SOFTWARE.
+
+This is a remote Windows administration tool. It is intended only for use by
+authorized administrators on systems and networks they own or are explicitly
+permitted to manage. The author accepts no responsibility for misuse.
