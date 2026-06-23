@@ -1,0 +1,104 @@
+<Window x:Class="FSToolkit.App.Views.GraphWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="FSToolkit.Next — Graph view" Height="760" Width="1180"
+        Background="{StaticResource Bg}" Foreground="{StaticResource TextPrimary}"
+        FontFamily="Segoe UI Variable, Segoe UI, sans-serif"
+        WindowStartupLocation="CenterScreen">
+  <Grid>
+    <Grid.RowDefinitions>
+      <RowDefinition Height="Auto" />
+      <RowDefinition Height="*" />
+    </Grid.RowDefinitions>
+
+    <!-- Toolbar -->
+    <Border Grid.Row="0" Background="{StaticResource BgCard}" BorderBrush="{StaticResource Border}" BorderThickness="0,0,0,1" Padding="14,10">
+      <Grid>
+        <Grid.ColumnDefinitions>
+          <ColumnDefinition Width="Auto" />
+          <ColumnDefinition Width="*" />
+          <ColumnDefinition Width="Auto" />
+        </Grid.ColumnDefinitions>
+        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+          <TextBlock Text="Graph view" FontSize="15" FontWeight="SemiBold" Foreground="{StaticResource Accent}" VerticalAlignment="Center" />
+          <TextBlock x:Name="TargetLabel" Margin="12,0,0,0" FontSize="13" Foreground="{StaticResource TextSecondary}" VerticalAlignment="Center" />
+          <TextBlock x:Name="StatusLabel" Margin="12,0,0,0" FontSize="12" Foreground="{StaticResource TextTertiary}" VerticalAlignment="Center" />
+        </StackPanel>
+        <StackPanel Grid.Column="2" Orientation="Horizontal">
+          <TextBox x:Name="SearchBox" Width="150" Padding="6,4" Margin="0,0,8,0" VerticalContentAlignment="Center"
+                   Background="{StaticResource BgElevated}" Foreground="{StaticResource TextPrimary}" BorderBrush="{StaticResource Border}"
+                   ToolTip="Filter nodes by text" TextChanged="OnSearchChanged" />
+          <ToggleButton x:Name="SeverityToggle" Content="⚠ Issues only" Padding="10,5" Margin="0,0,8,0" Click="OnSeverityToggle" />
+          <Button x:Name="AllActionsBtn" Content="All actions ▾" Padding="10,5" Margin="0,0,8,0" Click="OnAllActions" ToolTip="Browse and run any action against this target" />
+          <ToggleButton x:Name="MonitorToggle" Content="● Monitor" Padding="10,5" Margin="0,0,8,0" Click="OnMonitorToggle" ToolTip="Auto-refresh every 30s and pulse changed nodes" />
+          <Button x:Name="SnapshotBtn" Content="Snapshot" Padding="10,5" Margin="0,0,8,0" Click="OnSnapshot" ToolTip="Save current state to compare against later" />
+          <Button x:Name="DiffBtn" Content="Diff" Padding="10,5" Margin="0,0,8,0" Click="OnDiff" ToolTip="Compare current graph to last snapshot" IsEnabled="False" />
+          <Button x:Name="ExportBtn" Content="Export ▾" Padding="10,5" Margin="0,0,8,0" Click="OnExport" />
+          <Button x:Name="RefreshBtn" Content="Refresh" Padding="12,5" Margin="0,0,8,0" Click="OnRefresh" />
+          <Button x:Name="FitBtn" Content="Fit" Padding="12,5" Margin="0,0,8,0" Click="OnFit" />
+          <Button x:Name="ScanBtn" Content="Scan subnet…" Padding="12,5" Click="OnScanSubnet" />
+        </StackPanel>
+      </Grid>
+    </Border>
+
+    <Grid Grid.Row="1">
+      <Grid.ColumnDefinitions>
+        <ColumnDefinition Width="*" />
+        <ColumnDefinition Width="Auto" />
+        <ColumnDefinition Width="340" />
+      </Grid.ColumnDefinitions>
+
+      <!-- Canvas host (pan/zoom). Drawing happens in code-behind. -->
+      <Border Grid.Column="0" Background="{StaticResource Bg}" ClipToBounds="True">
+        <Canvas x:Name="GraphCanvas" Background="Transparent"
+                MouseLeftButtonDown="OnCanvasMouseDown" MouseLeftButtonUp="OnCanvasMouseUp"
+                MouseMove="OnCanvasMouseMove" MouseWheel="OnCanvasWheel">
+          <Canvas.RenderTransform>
+            <MatrixTransform x:Name="ViewTransform" />
+          </Canvas.RenderTransform>
+        </Canvas>
+      </Border>
+
+      <GridSplitter Grid.Column="1" Width="3" HorizontalAlignment="Center" VerticalAlignment="Stretch" Background="{StaticResource Border}" />
+
+      <!-- Details panel -->
+      <Border Grid.Column="2" Background="{StaticResource BgCard}" BorderBrush="{StaticResource Border}" BorderThickness="1,0,0,0" Padding="14">
+        <Grid>
+          <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+          </Grid.RowDefinitions>
+          <TextBlock Grid.Row="0" Text="DETAILS" FontSize="10" FontWeight="SemiBold" Foreground="{StaticResource Accent}" Margin="0,0,0,8" />
+          <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+            <StackPanel x:Name="DetailsPanel">
+              <TextBlock Text="Click a node to see its details and the actions you can run on it." Foreground="{StaticResource TextTertiary}" FontSize="12" TextWrapping="Wrap" />
+            </StackPanel>
+          </ScrollViewer>
+          <!-- Inline results: action output appears here without leaving the graph. -->
+          <Border Grid.Row="2" x:Name="ResultsContainer" Background="{StaticResource BgElevated}" CornerRadius="6" Padding="10" Margin="0,8,0,0" MaxHeight="240" Visibility="Collapsed">
+            <Grid>
+              <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="*" />
+              </Grid.RowDefinitions>
+              <Grid Grid.Row="0">
+                <TextBlock x:Name="ResultsTitle" Text="RESULTS" FontSize="10" FontWeight="SemiBold" Foreground="{StaticResource Accent}" VerticalAlignment="Center" />
+                <Button x:Name="ResultsCloseBtn" Content="✕" Padding="6,1" HorizontalAlignment="Right" Click="OnCloseResults" FontSize="10" />
+              </Grid>
+              <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto" Margin="0,6,0,0" MaxHeight="200">
+                <StackPanel x:Name="ResultsPanel" />
+              </ScrollViewer>
+            </Grid>
+          </Border>
+          <Border Grid.Row="3" Background="{StaticResource BgElevated}" CornerRadius="6" Padding="10" Margin="0,8,0,0" MaxHeight="130">
+            <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+              <StackPanel x:Name="LegendPanel" />
+            </ScrollViewer>
+          </Border>
+        </Grid>
+      </Border>
+    </Grid>
+  </Grid>
+</Window>

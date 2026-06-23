@@ -1,0 +1,34 @@
+name: build
+
+on:
+  push:
+    branches: [ main, master ]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: windows-latest   # WPF (net8.0-windows) requires Windows
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up .NET 8
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+
+      - name: Restore
+        run: dotnet restore FSToolkit.Next.sln
+
+      - name: Build (Release)
+        run: dotnet build FSToolkit.Next.sln -c Release --no-restore
+
+      - name: PowerShell script smoke test
+        shell: pwsh
+        run: |
+          if (Get-ChildItem scripts/tests -Filter *.Tests.ps1 -ErrorAction SilentlyContinue) {
+            Install-Module Pester -Force -Scope CurrentUser -SkipPublisherCheck
+            Invoke-Pester scripts/tests -CI
+          } else {
+            Write-Host "No Pester tests found; skipping."
+          }
