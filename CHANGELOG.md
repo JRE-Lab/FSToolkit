@@ -1,7 +1,14 @@
 # FSToolkit.Next — Changelog
 by James Elliott
 
-## v10.6.5 (current)
+## v10.6.6 (current)
+- Live-validated every action end-to-end on a real domain-joined device (headless CLI, results cross-checked against independent PowerShell/WMI queries; state changes verified on-device and rolled back).
+- Fixed 5 HIGH-severity data-loss bugs: `reset-browser` could wipe all users' profiles (now requires a target user); `remove-old-monitors` deleted active displays (now keys off device-node status); `disk-cleanup-advanced` force-enabled Downloads/Recycle Bin/Windows.old cleanup (now an allow-list of safe handlers); `network-reset-dhcp` could strand the target (now a one-shot SYSTEM task that survives the connection drop); `remove-unknown-profiles` could delete real profiles during transient DC issues (hardened guards).
+- Framework: typed `--param` binding — bool/int parameters now coerce by declared kind instead of failing as strings; per-user (HKCU) actions scope to the target user's hive over WinRM instead of the technician's; fire-and-forget actions now derive success from the real result instead of hardcoding it.
+- ~70 action scripts fixed in total (medium/low: wrong-class printer queries, `.`-loopback breakage in native-exe scripts, locked-file tolerance in autoruns audit, spooler reset hang, pagefile type mismatch, graceful no-user logoff).
+- UI: app-wide dark styles (ComboBox incl. editable text area, PasswordBox, CheckBox, menus) — fixes white-on-white input fields; graph "All actions" menu anchored to its button; search covers step text.
+
+## v10.6.5
 - Subnet scan: multi-method discovery (ping + TCP ports + ARP) finds ping-silent devices; resolves host names; hardened.
 - Richer peripheral names (bus-reported desc + manufacturer + VID:PID); per-device driver details on USB nodes.
 

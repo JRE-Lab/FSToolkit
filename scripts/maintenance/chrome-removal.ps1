@@ -33,7 +33,11 @@ Invoke-Command -ComputerName $ComputerName -ScriptBlock {
         }
         # Remove cached profile dir
         $userData = Join-Path $_.FullName 'AppData\Local\Google\Chrome'
-        if (Test-Path $userData) { Remove-Item $userData -Recurse -Force -ErrorAction SilentlyContinue }
+        if (Test-Path $userData) {
+            Remove-Item $userData -Recurse -Force -ErrorAction SilentlyContinue
+            # Count the profile-folder cleanup as removed work only if it was actually deleted.
+            if (-not (Test-Path $userData)) { $removed++ }
+        }
     }
 
     [pscustomobject]@{ ComputerName = $env:COMPUTERNAME; ChromeComponentsRemoved = $removed }

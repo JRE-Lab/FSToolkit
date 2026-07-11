@@ -22,21 +22,41 @@ $cycles = @{
 
 $toRun = if ($Cycle -eq 'All') { $cycles.Keys } else { @($Cycle) }
 
-Invoke-Command -ComputerName $ComputerName -ArgumentList (,$toRun), $cycles -ScriptBlock {
+Invoke-Command -ComputerName $ComputerName -ArgumentList $toRun, $cycles -ScriptBlock {
     param($list, $map)
     $ran = @()
+    $failures = @()
     foreach ($c in $list) {
         Write-Information "Triggering $c ..." -InformationAction Continue
-        Invoke-CimMethod -Namespace 'root\ccm' -ClassName 'SMS_Client' `
-            -MethodName 'TriggerSchedule' -Arguments @{ sScheduleID = $map[$c] } -ErrorAction SilentlyContinue | Out-Null
-        $ran += $c
+        try {
+            Invoke-CimMethod -Namespace 'root\ccm' -ClassName 'SMS_Client' `
+                -MethodName 'TriggerSchedule' -Arguments @{ sScheduleID = $map[$c] } -ErrorAction Stop | Out-Null
+            $ran += $c
+        } catch {
+            $failures += "$c ($($_.Exception.Message))"
+        }
     }
     Write-Information 'Running gpupdate /force ...' -InformationAction Continue
     & gpupdate.exe /force | Out-Null
+    $gpupdateRan = ($LASTEXITCODE -eq 0)
+    if (-not $gpupdateRan) {
+        $failures += "gpupdate /force (exit code $LASTEXITCODE)"
+    }
+
+    # Surface failure detail without throwing. A script `throw` is a terminating RuntimeException
+    # that PowerShellHost.InvokeWithStreamsAsync rethrows before it returns the collected results,
+    # so throwing here would discard the [pscustomobject] below and erase the record of what
+    # actually succeeded (e.g. GpupdateRan). Report failures on the Warning stream (which the host
+    # does surface) and derive Success from the real outcome instead.
+    if ($failures.Count -gt 0) {
+        Write-Warning "SCCM/gpupdate steps failed: $($failures -join '; ')"
+    }
 
     [pscustomobject]@{
-        ComputerName = $env:COMPUTERNAME
+        ComputerName    = $env:COMPUTERNAME
         CyclesTriggered = $ran -join ', '
-        GpupdateRan  = $true
+        GpupdateRan     = $gpupdateRan
+        CyclesFailed    = $failures -join '; '
+        Success         = ($failures.Count -eq 0)
     }
 } -ErrorAction Stop

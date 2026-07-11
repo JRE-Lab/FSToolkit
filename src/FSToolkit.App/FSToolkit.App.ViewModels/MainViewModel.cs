@@ -89,6 +89,7 @@ public class MainViewModel : ObservableObject
 	private static readonly Dictionary<string, string> CategoryIconMap = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
 	{
 		["★ Favorites"] = "Star24",
+		["All actions"] = "AppsList24",
 		["Diagnostics"] = "Stethoscope24",
 		["Session & Profiles"] = "Person24",
 		["Security & Audit"] = "ShieldKeyhole24",
@@ -728,10 +729,10 @@ public class MainViewModel : ObservableObject
 
 	public event EventHandler? FocusSearchRequested;
 
-	private static CategoryItem BuildCategory(string name)
+	private static CategoryItem BuildCategory(string name, int count = 0)
 	{
 		string value;
-		return new CategoryItem(name, CategoryIconMap.TryGetValue(name, out value) ? value : "List24");
+		return new CategoryItem(name, CategoryIconMap.TryGetValue(name, out value) ? value : "List24", count);
 	}
 
 	public MainViewModel(ActionRegistry registry, ActionOrchestrator orchestrator, IDialogService dialogs, PreflightService preflight, TargetOverviewService overviewSvc, UserSettings settings)
@@ -744,9 +745,10 @@ public class MainViewModel : ObservableObject
 		_overviewSvc = overviewSvc;
 		_settings = settings2;
 		Categories.Add(BuildCategory("★ Favorites"));
+		Categories.Add(BuildCategory("All actions", registry.All.Count()));
 		foreach (string category in registry.Categories)
 		{
-			Categories.Add(BuildCategory(category));
+			Categories.Add(BuildCategory(category, registry.InCategory(category).Count()));
 		}
 		foreach (string recentTarget in settings2.RecentTargets)
 		{
@@ -771,7 +773,25 @@ public class MainViewModel : ObservableObject
 	private void RefreshVisibleActions()
 	{
 		VisibleActions.Clear();
-		IEnumerable<IAction> enumerable = ((!string.IsNullOrWhiteSpace(SearchText)) ? _registry.Search(SearchText) : ((SelectedCategory?.Name == "★ Favorites") ? _registry.All.Where((IAction a) => _settings.FavoriteActionIds.Contains(a.Id)) : ((!(SelectedCategory != null)) ? Array.Empty<IAction>() : _registry.InCategory(SelectedCategory.Name))));
+		IEnumerable<IAction> enumerable;
+		if (!string.IsNullOrWhiteSpace(SearchText))
+		{
+			// Search name/description/category AND the detailed step-by-step "what this does" text.
+			string q = SearchText;
+			enumerable = _registry.All.Where((IAction a) =>
+				a.DisplayName.Contains(q, StringComparison.OrdinalIgnoreCase)
+				|| a.Description.Contains(q, StringComparison.OrdinalIgnoreCase)
+				|| a.Category.Contains(q, StringComparison.OrdinalIgnoreCase)
+				|| FSToolkit.App.Services.ActionStepsService.Matches(a.Id, q));
+		}
+		else if (SelectedCategory?.Name == "★ Favorites")
+			enumerable = _registry.All.Where((IAction a) => _settings.FavoriteActionIds.Contains(a.Id));
+		else if (SelectedCategory?.Name == "All actions")
+			enumerable = _registry.All;
+		else if (SelectedCategory != null)
+			enumerable = _registry.InCategory(SelectedCategory.Name);
+		else
+			enumerable = Array.Empty<IAction>();
 		foreach (IAction item in enumerable)
 		{
 			VisibleActions.Add(item);
@@ -1060,22 +1080,29 @@ public class MainViewModel : ObservableObject
 		return false;
 	}
 
+	// Bumped each time a preflight starts; a slow/stale preflight checks this before writing its result
+	// so rapid target edits can't let an older check overwrite a newer one.
+	private int _preflightGeneration;
+
 	private async Task RunPreflightAsync()
 	{
 		if (string.IsNullOrWhiteSpace(TargetComputer))
 		{
 			return;
 		}
+		int gen = ++_preflightGeneration;
 		PreflightText = "Checking...";
 		try
 		{
 			PreflightResult preflightResult = await _preflight.CheckAsync(TargetComputer, CancellationToken.None);
+			if (gen != _preflightGeneration) return;
 			PreflightText = preflightResult.Summary;
 			PreflightOk = preflightResult.RemoteAdminReady;
 			_resolvedTargetFqdn = ((preflightResult.AnyReachable && !string.IsNullOrWhiteSpace(preflightResult.ResolvedAs)) ? preflightResult.ResolvedAs : null);
 		}
 		catch (Exception ex)
 		{
+			if (gen != _preflightGeneration) return;
 			PreflightText = "Check failed: " + ex.Message;
 			PreflightOk = false;
 			_resolvedTargetFqdn = null;

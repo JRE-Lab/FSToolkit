@@ -20,7 +20,9 @@ Invoke-Command -ComputerName $ComputerName -ScriptBlock {
         $cmd = $p.UninstallString -replace '/I','/X' -replace ' /i',' /x'
         Write-Information "Uninstalling $($p.DisplayName)" -InformationAction Continue
         & cmd /c "$cmd /qn /norestart" | Out-Null
-        $removed++
+        $code = $LASTEXITCODE
+        # Count only actual successes: 0 = success, 3010 = success/reboot required, 1641 = success/reboot initiated
+        if ($code -eq 0 -or $code -eq 3010 -or $code -eq 1641) { $removed++ }
     }
 
     # Remove leftover per-user data

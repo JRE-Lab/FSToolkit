@@ -6,11 +6,6 @@ param([Parameter(Mandatory)][string]$ComputerName, [string]$UserName)
 $ErrorActionPreference = 'Stop'
 
 Invoke-Command -ComputerName $ComputerName -ScriptBlock {
-    # Map USB mass-storage instances so we can flag removable drives.
-    $storageIds = @(Get-PnpDevice -Class 'DiskDrive' -ErrorAction SilentlyContinue |
-        Where-Object { $_.InstanceId -like 'USBSTOR*' -or $_.InstanceId -like '*USB*' } |
-        Select-Object -ExpandProperty FriendlyName)
-
     Get-PnpDevice -Class 'USB' -ErrorAction SilentlyContinue | ForEach-Object {
         $isStorage = $_.FriendlyName -match 'Mass Storage|Disk|Flash|UFD|Storage'
         [pscustomobject]@{

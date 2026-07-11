@@ -164,7 +164,7 @@ internal static class CliMode
 						Status = val5.Status,
 						Summary = val5.Summary,
 						DurationMs = (long)val5.Duration.TotalMilliseconds,
-						data = val5.Data
+						data = ToJsonFriendly(val5.Data)
 					}, new JsonSerializerOptions
 					{
 						WriteIndented = true
@@ -217,6 +217,80 @@ internal static class CliMode
 			}
 		}
 		return dictionary;
+	}
+
+	// Converts action result rows (often live PowerShell PSObjects) into plain dictionaries/lists/scalars
+	// before JSON serialization. Serializing a PSObject directly makes System.Text.Json walk its
+	// self-referential member graph (Members -> ... -> OverloadDefinitions) and throw a cycle/depth error,
+	// which previously made `--run ... --json` fail with exit 1 for most actions. Reflection-based so this
+	// project needs no System.Management.Automation reference.
+	private static object? ToJsonFriendly(object? value, int depth = 0)
+	{
+		if (value == null)
+		{
+			return null;
+		}
+		if (depth > 32)
+		{
+			return value.ToString();
+		}
+		Type t = value.GetType();
+		if (value is string || t.IsPrimitive || value is decimal || value is DateTime || value is DateTimeOffset || value is Guid)
+		{
+			return value;
+		}
+		if (t.FullName == "System.Management.Automation.PSObject")
+		{
+			object? baseObj = t.GetProperty("BaseObject")?.GetValue(value);
+			if (baseObj != null)
+			{
+				Type bt = baseObj.GetType();
+				if (bt.IsPrimitive || baseObj is string || baseObj is decimal || baseObj is DateTime || baseObj is DateTimeOffset)
+				{
+					return baseObj;
+				}
+			}
+			Dictionary<string, object?> psDict = new Dictionary<string, object?>();
+			if (t.GetProperty("Properties")?.GetValue(value) is System.Collections.IEnumerable members)
+			{
+				foreach (object member in members)
+				{
+					if (member == null)
+					{
+						continue;
+					}
+					Type mt = member.GetType();
+					string? name = mt.GetProperty("Name")?.GetValue(member)?.ToString();
+					if (name == null)
+					{
+						continue;
+					}
+					object? mv;
+					try { mv = mt.GetProperty("Value")?.GetValue(member); } catch { mv = null; }
+					psDict[name] = ToJsonFriendly(mv, depth + 1);
+				}
+			}
+			return psDict;
+		}
+		if (value is System.Collections.IDictionary dictionary)
+		{
+			Dictionary<string, object?> dd = new Dictionary<string, object?>();
+			foreach (System.Collections.DictionaryEntry kv in dictionary)
+			{
+				dd[kv.Key?.ToString() ?? ""] = ToJsonFriendly(kv.Value, depth + 1);
+			}
+			return dd;
+		}
+		if (value is System.Collections.IEnumerable en)
+		{
+			List<object?> list = new List<object?>();
+			foreach (object item in en)
+			{
+				list.Add(ToJsonFriendly(item, depth + 1));
+			}
+			return list;
+		}
+		return value.ToString();
 	}
 
 	[DllImport("kernel32.dll", SetLastError = true)]

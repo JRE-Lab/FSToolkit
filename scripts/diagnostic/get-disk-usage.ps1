@@ -35,8 +35,16 @@ Invoke-Command -ComputerName $ComputerName -ArgumentList $Path, $Depth, $TopN -S
         $rel = $_.FullName.Substring($rootLen).TrimStart('\')
         $parts = $rel.Split('\')
         $maxAncestorDepth = [math]::Min($Depth, $parts.Count - 1)
-        for ($d = 1; $d -le $maxAncestorDepth; $d++) {
-            $folder = $rootTrim + '\' + ($parts[0..($d-1)] -join '\')
+        # $d = 0 is the scan root itself. Starting the loop at 0 attributes files that
+        # sit directly in the root (e.g. C:\pagefile.sys, C:\hiberfil.sys, C:\swapfile.sys),
+        # which have no subfolder ancestor, to the root bucket instead of dropping them.
+        # This also yields a correct root/grand-total row that includes those files.
+        for ($d = 0; $d -le $maxAncestorDepth; $d++) {
+            if ($d -eq 0) {
+                $folder = $rootTrim
+            } else {
+                $folder = $rootTrim + '\' + ($parts[0..($d-1)] -join '\')
+            }
             if (-not $sizes.ContainsKey($folder)) { $sizes[$folder] = [int64]0; $counts[$folder] = 0 }
             $sizes[$folder]  += $_.Length
             $counts[$folder] += 1

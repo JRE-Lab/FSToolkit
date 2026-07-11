@@ -131,7 +131,18 @@ public partial class App : Application
 		}
 		if (CliMode.IsCliInvocation(e.Args))
 		{
-			Shutdown(await CliMode.RunAsync(e.Args));
+			try
+			{
+				Shutdown(await CliMode.RunAsync(e.Args));
+			}
+			catch (Exception cliEx)
+			{
+				// CLI setup runs before the global exception handlers below are wired; without this an
+				// exception here would terminate the process with no diagnostic. Surface it and exit 1.
+				try { Log.Fatal(cliEx, "CLI mode failed during startup"); } catch { }
+				Console.Error.WriteLine("Fatal: " + cliEx.Message);
+				Shutdown(1);
+			}
 			return;
 		}
 		AppDomain.CurrentDomain.UnhandledException += delegate(object _, UnhandledExceptionEventArgs ev)

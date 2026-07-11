@@ -6,7 +6,7 @@ public sealed class ShowEventLogAction : ScriptAction
 
 	public override string DisplayName => "Show event log";
 
-	public override string Description => "Open eventvwr.msc connected to the target for live event inspection.";
+	public override string Description => "List the target's recent Critical/Error events from the System and Application logs (default last 24h, up to MaxEvents rows) in the results table.";
 
 	public override string Category => "Diagnostics";
 

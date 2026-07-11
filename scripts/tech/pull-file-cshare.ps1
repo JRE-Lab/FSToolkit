@@ -17,7 +17,18 @@ $ErrorActionPreference = 'Stop'
 
 $rel = $SourcePath.TrimStart('\','/')
 if ($rel -match '^[A-Za-z]:') { $rel = $rel.Substring(2).TrimStart('\','/') }
-$unc = "\\$ComputerName\c`$\$rel"
+
+# ActionOrchestrator.NormalizeTarget collapses every local-machine form (localhost,
+# 127.0.0.1, ::1, hostname, FQDN, own IPs) to the literal ".". Building "\\.\c$\<rel>" for
+# that would hit the Win32 device namespace, not the admin share, so a local pull always
+# fails. Detect a local target and read straight from the local C: drive instead.
+$cn = if ($ComputerName) { $ComputerName.Trim() } else { '' }
+$isLocal = ($cn -in @('.', 'localhost', '127.0.0.1', '::1')) -or ($cn -ieq $env:COMPUTERNAME) -or ($cn -ilike "$env:COMPUTERNAME.*")
+if ($isLocal) {
+    $unc = Join-Path -Path 'C:\' -ChildPath $rel
+} else {
+    $unc = "\\$ComputerName\c`$\$rel"
+}
 
 if (-not (Test-Path -LiteralPath $unc)) {
     throw "Source not found on target: $unc"

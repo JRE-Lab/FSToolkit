@@ -19,19 +19,48 @@ Invoke-Command -ComputerName $ComputerName -ScriptBlock {
     Get-Process -Name 'Teams', 'ms-teams' -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
     Start-Sleep -Seconds 2
 
+    # Translate an account name to its SID string, returning $null (not throwing) when
+    # the name is unresolvable. NTAccount.Translate raises a terminating .NET exception
+    # on failure that no ErrorActionPreference can trap, so contain it here and surface a
+    # clear, actionable error instead of a cryptic hard failure.
+    function Resolve-AccountSid {
+        param([string]$Account)
+        try {
+            return (New-Object System.Security.Principal.NTAccount($Account)).Translate([System.Security.Principal.SecurityIdentifier]).Value
+        } catch {
+            return $null
+        }
+    }
+
     # Resolve the target user's profile path — ProfileList lookup is more reliable than string concat
-    $profilePath = if ($targetUser) {
-        $sid = (New-Object System.Security.Principal.NTAccount($targetUser)).Translate([System.Security.Principal.SecurityIdentifier]).Value
-        (Get-ItemProperty -Path "HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\ProfileList\$sid" -ErrorAction Stop).ProfileImagePath
+    if ($targetUser) {
+        $who = $targetUser
+        # Prefer a domain-qualified lookup for a bare name so a local SAM account of the
+        # same name cannot shadow the intended domain user (LSA resolves local-first).
+        $sid = $null
+        if ($targetUser -notmatch '[\\@]' -and $env:USERDOMAIN -and $env:USERDOMAIN -ne $env:COMPUTERNAME) {
+            $sid = Resolve-AccountSid "$($env:USERDOMAIN)\$targetUser"
+        }
+        if (-not $sid) { $sid = Resolve-AccountSid $targetUser }
+        if (-not $sid) {
+            throw "Could not resolve user '$targetUser' to a SID on $env:COMPUTERNAME. Verify the name (try DOMAIN\username)."
+        }
     } else {
         # Fallback: clear for whoever is currently logged in
         $active = Get-CimInstance -ClassName Win32_ComputerSystem | Select-Object -ExpandProperty UserName
-        if ($active) {
-            $sid = (New-Object System.Security.Principal.NTAccount($active)).Translate([System.Security.Principal.SecurityIdentifier]).Value
-            (Get-ItemProperty -Path "HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\ProfileList\$sid").ProfileImagePath
-        } else {
+        if (-not $active) {
             throw 'No logged-in user and no UserName parameter supplied.'
         }
+        $who = $active
+        $sid = Resolve-AccountSid $active
+        if (-not $sid) {
+            throw "Could not resolve the logged-in user '$active' to a SID on $env:COMPUTERNAME."
+        }
+    }
+
+    $profilePath = (Get-ItemProperty -Path "HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\ProfileList\$sid" -ErrorAction SilentlyContinue).ProfileImagePath
+    if (-not $profilePath) {
+        throw "User '$who' (SID $sid) has no local profile on $env:COMPUTERNAME; nothing to clear."
     }
 
     Write-Information "Clearing caches in $profilePath..." -InformationAction Continue

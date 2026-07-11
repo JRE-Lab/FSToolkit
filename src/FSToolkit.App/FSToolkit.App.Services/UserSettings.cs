@@ -70,8 +70,10 @@ public sealed class UserSettings
 			});
 			File.WriteAllText(path, contents);
 		}
-		catch
+		catch (Exception ex)
 		{
+			// Don't silently lose the user's settings — surface a failed save to the log so it's diagnosable.
+			Serilog.Log.Warning(ex, "Failed to save user settings to {Path}", path);
 		}
 	}
 

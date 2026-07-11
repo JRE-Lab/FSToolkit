@@ -19,14 +19,16 @@ Invoke-Command -ComputerName $ComputerName -ArgumentList $SourcePath -ScriptBloc
     Write-Information "Running DCU installer silently..." -InformationAction Continue
     Start-Process -FilePath $local -ArgumentList '/S' -Wait -NoNewWindow
 
-    $installed = Get-ItemProperty @(
+    # Both DCU variants (legacy + Universal) can be registered at once, so this can match 2+
+    # entries. Collapse to the first so Version stays a scalar instead of rendering as an array.
+    $dcuEntry = Get-ItemProperty @(
         'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\*',
         'HKLM:\SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall\*'
-    ) -ErrorAction SilentlyContinue | Where-Object { $_.DisplayName -like 'Dell Command*Update*' }
+    ) -ErrorAction SilentlyContinue | Where-Object { $_.DisplayName -like 'Dell Command*Update*' } | Select-Object -First 1
 
     [pscustomobject]@{
         ComputerName = $env:COMPUTERNAME
-        Installed    = [bool]$installed
-        Version      = if ($installed) { $installed.DisplayVersion } else { $null }
+        Installed    = [bool]$dcuEntry
+        Version      = if ($dcuEntry) { $dcuEntry.DisplayVersion } else { $null }
     }
 } -ErrorAction Stop

@@ -40,6 +40,9 @@ public partial class AdHocShellWindow : Window
 	private async void OnRun(object sender, RoutedEventArgs e)
 	{
 		OutputBlock.Text = "";
+		// Dispose the prior run's token source before replacing it, so repeated runs don't leak
+		// CancellationTokenSources and Cancel always targets the current run.
+		_cts?.Dispose();
 		_cts = new CancellationTokenSource();
 		Progress<ActionOutput> progress = new Progress<ActionOutput>(delegate(ActionOutput o)
 		{

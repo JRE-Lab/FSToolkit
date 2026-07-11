@@ -130,6 +130,7 @@ public static class ExportService
 					sw.WriteLine("|---|---|---|---|---|---|---|");
 					int rows = 0;
 					int failed = 0;
+					int cancelled = 0;
 					List<string> failures = new List<string>();
 					while (await ((DbDataReader)(object)reader).ReadAsync())
 					{
@@ -161,6 +162,7 @@ public static class ExportService
 						}
 						sw.WriteLine($"| {value} | `{@string}` ({string2}) | {value2} | {value3} | {text3} | {@int} ms | {text4} |");
 						rows++;
+						if (string3 == "Cancelled") { cancelled++; }
 						if (string3 == "Failure")
 						{
 							failed++;
@@ -168,7 +170,7 @@ public static class ExportService
 						}
 					}
 					sw.WriteLine();
-					sw.WriteLine($"**Total:** {rows} action(s), {rows - failed} succeeded, {failed} failed.");
+					sw.WriteLine($"**Total:** {rows} action(s), {rows - failed - cancelled} succeeded, {failed} failed, {cancelled} cancelled.");
 					if (failures.Count > 0)
 					{
 						sw.WriteLine();

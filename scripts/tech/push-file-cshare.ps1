@@ -25,7 +25,21 @@ if (-not $src.PSIsContainer -eq $false) {
 
 $rel = $DestinationPath.TrimStart('\','/')
 if ($rel -match '^[A-Za-z]:') { $rel = $rel.Substring(2).TrimStart('\','/') }
-$unc = "\\$ComputerName\c`$\$rel"
+
+# Loopback safety: the framework passes '.' (and other local aliases) for the local machine.
+# '\\.\c$\...' is the Win32 device namespace, NOT an SMB UNC, so Test-Path/New-Item throw on it.
+# For a local target, write straight to the local C:\ path (the c$ admin share always maps to C:)
+# instead of round-tripping through SMB to ourselves.
+$isLocal = [string]::IsNullOrWhiteSpace($ComputerName) -or
+           $ComputerName -eq '.' -or
+           $ComputerName -eq 'localhost' -or
+           $ComputerName -eq '127.0.0.1' -or
+           $ComputerName -eq $env:COMPUTERNAME
+if ($isLocal) {
+    $unc = "C:\$rel"
+} else {
+    $unc = "\\$ComputerName\c`$\$rel"
+}
 
 $destDir = Split-Path -Path $unc -Parent
 if (-not (Test-Path -LiteralPath $destDir)) {

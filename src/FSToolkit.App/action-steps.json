@@ -1,0 +1,1131 @@
+{
+    "diag.pending-updates":  {
+                                 "summary":  "Connects to the target PC and lists the Windows updates that are approved but not yet installed, without changing anything.",
+                                 "steps":  [
+                                               "Opens a remote PowerShell (WinRM) connection to the target computer",
+                                               "Uses the Windows Update COM agent to search for software updates that are not installed and not hidden",
+                                               "Waits up to the timeout (default 120 seconds) and aborts the scan if the update server is too slow",
+                                               "Reads each pending update\u0027s title, severity, KB number, download size, and reboot flag (defensively, so unreadable metadata still counts)",
+                                               "Returns a list/count of pending updates only — it does NOT download or install any updates"
+                                           ],
+                                 "impact":  "read-only",
+                                 "warning":  ""
+                             },
+    "diag.system-info":  {
+                             "summary":  "Connects to the target PC and reads its hardware, operating system, and BitLocker details, making no changes.",
+                             "steps":  [
+                                           "Opens a remote CIM/WSMan session to the target computer",
+                                           "Reads computer model, manufacturer, serial number, BIOS version, and CPU",
+                                           "Reads OS version/build, total RAM, last boot time, and calculates uptime",
+                                           "Opens a second remote connection to read the BitLocker encryption status of drive C: (reports \u0027Unknown\u0027 if it can\u0027t)",
+                                           "Returns the collected details and closes the remote session — nothing on the target is modified"
+                                       ],
+                             "impact":  "read-only",
+                             "warning":  ""
+                         },
+    "diag.top-programs-by-size":  {
+                                      "summary":  "Connects to the target PC and lists the largest installed programs by their estimated disk size, without touching anything.",
+                                      "steps":  [
+                                                    "Opens a remote PowerShell (WinRM) connection to the target computer",
+                                                    "Reads the installed-program entries from the Windows uninstall registry hives (HKLM, both 32-bit and 64-bit)",
+                                                    "Filters to real applications with a reported size, converting each program\u0027s estimated size to MB",
+                                                    "Sorts by size and returns the top N largest programs (default 25)",
+                                                    "Only reads the registry — it does NOT uninstall or remove any program"
+                                                ],
+                                      "impact":  "read-only",
+                                      "warning":  ""
+                                  },
+    "diag.user-ad-groups":  {
+                                "summary":  "Looks up a user in Active Directory and lists all the security/distribution groups they belong to; no changes are made.",
+                                "steps":  [
+                                              "Loads the Active Directory PowerShell module on the machine running the tool",
+                                              "Looks up the specified AD user and reads their group memberships and SID",
+                                              "Explicitly resolves the user\u0027s primary group (e.g. Domain Users) which isn\u0027t in the normal membership list",
+                                              "Resolves each remaining group\u0027s name, scope, and description (gracefully handling any broken/orphaned entries)",
+                                              "Returns the alphabetically sorted list of groups — it only reads AD and does NOT add or remove any membership"
+                                          ],
+                                "impact":  "read-only",
+                                "warning":  ""
+                            },
+    "diag.user-contact-info":  {
+                                   "summary":  "Looks up a user in Active Directory and returns their contact details (email, phone, department, title, manager); no changes are made.",
+                                   "steps":  [
+                                                 "Runs a .NET DirectoryServices search against Active Directory (no RSAT module required)",
+                                                 "Finds the user by their sAMAccountName (login name)",
+                                                 "Reads display name, email, phone, mobile, title, department, company, office, and manager fields",
+                                                 "Extracts the manager\u0027s readable name (CN) from the manager\u0027s directory path",
+                                                 "Returns the contact details, warning if the user isn\u0027t found — it only reads AD and changes nothing"
+                                             ],
+                                   "impact":  "read-only",
+                                   "warning":  ""
+                               },
+    "diag.ping":  {
+                      "summary":  "Sends a couple of network pings to the target PC to check if it\u0027s online and how fast it responds; nothing is changed.",
+                      "steps":  [
+                                    "Normalizes the target name, using 127.0.0.1 when the target is the local machine",
+                                    "Sends 2 ICMP ping packets to the target with Test-Connection",
+                                    "Reads whether the host replied, the round-trip latency in milliseconds, and the resolved IP address",
+                                    "Returns an Online/Offline result with latency — it only tests reachability and makes no changes to the target"
+                                ],
+                      "impact":  "read-only",
+                      "warning":  ""
+                  },
+    "diag.connected-devices":  {
+                                   "summary":  "Lists every peripheral plugged into the PC (printers, scanners, storage, USB, audio, video, network) together with each device\u0027s driver details.",
+                                   "steps":  [
+                                                 "Opens a remote PowerShell connection to the target computer",
+                                                 "Enumerates all Plug-and-Play devices, filtered to the chosen device classes (default: common peripheral categories, not every kernel driver)",
+                                                 "Reads signed-driver metadata for each device (provider, version, date, signed status)",
+                                                 "For printers, also reads print-queue details (port, shared flag, default-printer flag)",
+                                                 "Returns one row per device sorted by category and name; reads only, changes nothing on the target"
+                                             ],
+                                   "impact":  "read-only",
+                                   "warning":  ""
+                               },
+    "diag.disk-usage":  {
+                            "summary":  "Scans a drive or folder and reports which folders are consuming the most disk space.",
+                            "steps":  [
+                                          "Opens a remote PowerShell connection to the target computer",
+                                          "Checks that the requested path exists on the target",
+                                          "Recursively walks every file under the path, skipping items it cannot access",
+                                          "Adds up file sizes into each parent folder up to the chosen depth",
+                                          "Returns the top N folders by size; reads only, changes nothing on the target"
+                                      ],
+                            "impact":  "read-only",
+                            "warning":  "Read-only, but scanning a large volume recursively can take several minutes and adds disk load on the target."
+                        },
+    "diag.gpo-last-update":  {
+                                 "summary":  "Shows when Group Policy was last successfully applied on the PC and which server it came from.",
+                                 "steps":  [
+                                               "Opens a remote PowerShell connection to the target computer",
+                                               "Reads the last machine-policy apply time from the Group Policy registry state key",
+                                               "If the registry value is missing, runs gpresult.exe as a fallback to read the last-applied time",
+                                               "Also parses gpresult for the server the policy was applied from",
+                                               "Returns the last-applied timestamp and source server; reads only, changes nothing"
+                                           ],
+                                 "impact":  "read-only",
+                                 "warning":  ""
+                             },
+    "diag.installed-software":  {
+                                    "summary":  "Lists the applications installed on the PC, read from the Windows uninstall registry keys.",
+                                    "steps":  [
+                                                  "Opens a remote PowerShell connection to the target computer",
+                                                  "Reads the 32-bit and 64-bit uninstall registry keys under HKLM",
+                                                  "Filters out system components and entries with no display name",
+                                                  "Returns each app\u0027s name, version, publisher, install date, and uninstall command; reads only, changes nothing"
+                                              ],
+                                    "impact":  "read-only",
+                                    "warning":  ""
+                                },
+    "diag.laps-password":  {
+                               "summary":  "Retrieves the workstation\u0027s local Administrator password from Active Directory and displays it in plain text.",
+                               "steps":  [
+                                             "Resolves the target\u0027s real Active Directory computer name (maps local aliases to the machine name)",
+                                             "Loads the Windows LAPS module, or falls back to the legacy AdmPwd module if unavailable",
+                                             "Queries Active Directory for the stored local-Administrator password for that machine",
+                                             "Displays the password in plain text along with the account name, update time, and expiry",
+                                             "Emits a warning that the access has been audit-logged; this action is flagged sensitive and requires confirmation"
+                                         ],
+                               "impact":  "read-only",
+                               "warning":  "Reveals a live local-Administrator credential in plain text. The access is recorded in the audit log and requires confirmation. Do not run unless you actually need the password."
+                           },
+    "diag.logged-in-users":  {
+                                 "summary":  "Lists all active and disconnected user sessions currently on the PC.",
+                                 "steps":  [
+                                               "Runs quser.exe against the target (or locally when the target is the loopback/local machine)",
+                                               "Detects the harmless \u0027no sessions\u0027 case and returns nothing rather than erroring",
+                                               "Parses the fixed-width session output, correcting for disconnected sessions that shift columns",
+                                               "Returns one row per session with username, session name, ID, state, idle time, and logon time; reads only, changes nothing"
+                                           ],
+                                 "impact":  "read-only",
+                                 "warning":  ""
+                             },
+    "diag.monitor-info":  {
+                              "summary":  "Lists the monitors attached to the PC (make, model, serial, year) plus the current screen resolution.",
+                              "steps":  [
+                                            "Opens a remote PowerShell connection to the target computer",
+                                            "Reads the current desktop resolution and refresh rate from the video controller",
+                                            "Reads monitor EDID data (WmiMonitorID) and decodes manufacturer, model, and serial number",
+                                            "Returns one row per detected monitor with make, model, serial, manufacture year, and GPU; reads only, changes nothing"
+                                        ],
+                              "impact":  "read-only",
+                              "warning":  ""
+                          },
+    "diag.network-info":  {
+                              "summary":  "Shows the IP, MAC, gateway, DNS, and DHCP details for every active network adapter on the PC.",
+                              "steps":  [
+                                            "Opens a remote CIM/WMI session to the target computer",
+                                            "Reads network adapter configuration for all IP-enabled adapters",
+                                            "Extracts IPv4 address, MAC address, default gateway, DNS servers, and DHCP state/server for each",
+                                            "Returns one row per active adapter, then closes the session; reads only, changes nothing"
+                                        ],
+                              "impact":  "read-only",
+                              "warning":  ""
+                          },
+    "printer.queue":  {
+                          "summary":  "Lists all the print jobs currently sitting in the queue on a target computer, without changing anything.",
+                          "steps":  [
+                                        "Opens a remote PowerShell connection to the target computer",
+                                        "Enumerates every printer installed on that computer",
+                                        "Reads the pending print jobs for each printer",
+                                        "Returns a table of jobs (printer, job ID, document name, user, status, pages, submit time)",
+                                        "Makes no changes to the computer or its printers"
+                                    ],
+                          "impact":  "read-only",
+                          "warning":  ""
+                      },
+    "printer.reboot-network":  {
+                                   "summary":  "Tells a physical HP network printer to reboot itself by sending it an SNMP reset command.",
+                                   "steps":  [
+                                                 "Loads the SNMP library on the technician\u0027s machine (best-effort; warns if missing)",
+                                                 "Opens an SNMP connection to the printer\u0027s hostname/IP using the supplied community string",
+                                                 "Sends an SNMP SetRequest to the printer\u0027s reset OID with value 4 (warmReset)",
+                                                 "Causes the physical printer to soft-reboot",
+                                                 "Reports whether the reset command was accepted by the printer"
+                                             ],
+                                   "impact":  "disruptive",
+                                   "warning":  "The printer restarts; any job printing or queued on the device may be dropped and need to be resent."
+                               },
+    "printer.remove-driver":  {
+                                  "summary":  "Uninstalls a named printer driver from the print server\u0027s driver store.",
+                                  "steps":  [
+                                                "Opens a remote PowerShell connection to the target (the print server)",
+                                                "Runs Remove-PrinterDriver to delete the named driver from the driver store",
+                                                "Uninstalls that printer driver from the machine",
+                                                "Reports success, or fails the action if the driver could not be removed"
+                                            ],
+                                  "impact":  "destructive",
+                                  "warning":  "Any printers that rely on this driver will stop working until the driver is reinstalled."
+                              },
+    "printer.remove":  {
+                           "summary":  "Removes (uninstalls) one or more named printers from a target computer.",
+                           "steps":  [
+                                         "Opens a remote PowerShell connection to the target computer",
+                                         "Splits the comma-separated list of printer names",
+                                         "Removes each named printer with Remove-Printer, uninstalling it",
+                                         "Reports success or failure for each printer",
+                                         "Fails the action if any requested printer was not removed"
+                                     ],
+                           "impact":  "destructive",
+                           "warning":  "The listed printers are uninstalled from the computer; the user must re-add them before they can print again."
+                       },
+    "printer.reset-spooler":  {
+                                  "summary":  "Restarts the Windows print spooler and permanently deletes all queued print jobs on a target computer.",
+                                  "steps":  [
+                                                "Opens a remote PowerShell connection to the target computer",
+                                                "Force-stops the Windows Print Spooler service",
+                                                "Locates the spool directory and deletes every queued print-job file in it",
+                                                "Starts the Print Spooler service back up",
+                                                "Reports the spooler status and how many jobs were cleared"
+                                            ],
+                                  "impact":  "destructive",
+                                  "warning":  "Every pending/queued print job is permanently deleted and will have to be reprinted."
+                              },
+    "printer.restart-printerlogic":  {
+                                         "summary":  "Force-restarts the PrinterLogic client service(s) on a target computer.",
+                                         "steps":  [
+                                                       "Opens a remote PowerShell connection to the target computer",
+                                                       "Looks for the PrinterLogic client services (PrinterInstallerClientService and related)",
+                                                       "Force-restarts each of those services that is present",
+                                                       "Reports which services were restarted",
+                                                       "Fails the action if a service that is present could not restart"
+                                                   ],
+                                         "impact":  "disruptive",
+                                         "warning":  "PrinterLogic printing is briefly interrupted while the service stops and restarts."
+                                     },
+    "process.end":  {
+                        "summary":  "Force-kills one or more running programs (by name) on a target computer.",
+                        "steps":  [
+                                      "Opens a remote PowerShell connection to the target computer",
+                                      "Splits the comma-separated process names and strips any .exe",
+                                      "If a user is specified, narrows the kill to only that user\u0027s own processes (on multi-user/RDS/Citrix hosts)",
+                                      "Force-terminates every matching process with Stop-Process -Force",
+                                      "Reports each terminated process ID, or warns if none were found"
+                                  ],
+                        "impact":  "disruptive",
+                        "warning":  "Force-killing a program discards any unsaved work in it; confirm the user has saved before running."
+                    },
+    "process.restart-service":  {
+                                    "summary":  "Stops and restarts a named Windows service on a target computer.",
+                                    "steps":  [
+                                                  "Opens a remote PowerShell connection to the target computer",
+                                                  "Checks the named service exists and fails if it is not found",
+                                                  "Force-restarts the service with Restart-Service -Force (stops it, then starts it)",
+                                                  "Reports the service\u0027s new status after restarting"
+                                              ],
+                                    "impact":  "disruptive",
+                                    "warning":  "The service and anything depending on it are stopped and restarted, briefly interrupting whatever the service provides."
+                                },
+    "tech.repair-wmi":  {
+                            "summary":  "Rebuilds the target computer\u0027s broken WMI database and restarts the WMI service plus everything that depends on it.",
+                            "steps":  [
+                                          "Opens a remote PowerShell connection to the target computer",
+                                          "Finds every running service that depends on WMI (Winmgmt) so they can be brought back later",
+                                          "Force-stops the WMI service, which also stops all dependent services (e.g. the SCCM client CcmExec, GlobalProtect VPN)",
+                                          "Runs winmgmt.exe /resetrepository to reset/rebuild the WMI repository, falling back to /salvagerepository if the reset fails",
+                                          "Starts the WMI service again and restarts the dependent services it had stopped",
+                                          "Verifies WMI is working by querying the operating system info"
+                                      ],
+                            "impact":  "disruptive",
+                            "warning":  "Briefly stops WMI and every service that depends on it — including the SCCM client and VPN — during the ~30-60s repair; those services are interrupted and then restarted."
+                        },
+    "tech.restart-workstation":  {
+                                     "summary":  "Schedules a forced reboot of the target workstation after a delay, warning the logged-on user first.",
+                                     "steps":  [
+                                                   "Decides whether the target is the local machine or a remote one",
+                                                   "Shows a pop-up message to the logged-on user telling them the PC will restart and to save their work",
+                                                   "Runs shutdown.exe /r to schedule a forced restart of the target after the delay (default 60 seconds)",
+                                                   "Forcibly closes all open applications when the countdown expires (/f), then reboots the machine",
+                                                   "Reports the abort command a technician can use to cancel before the timer ends"
+                                               ],
+                                     "impact":  "disruptive",
+                                     "warning":  "Reboots the machine and force-closes every open app when the countdown ends; any unsaved work is lost. Can be cancelled with \u0027shutdown /a\u0027 before the timer expires."
+                                 },
+    "tech.sccm-options":  {
+                              "summary":  "Tells the SCCM client on the target to run selected policy/inventory/update cycles and then refreshes Group Policy.",
+                              "steps":  [
+                                            "Opens a remote PowerShell connection to the target computer",
+                                            "Triggers the chosen SCCM client cycle(s) via WMI — Machine Policy, Application Evaluation, Hardware/Software Inventory, Update Scan, Update Deployment, or All",
+                                            "Runs gpupdate /force to reapply Group Policy",
+                                            "Reports which cycles ran, whether gpupdate succeeded, and any failures"
+                                        ],
+                              "impact":  "reversible",
+                              "warning":  "Running the Update or Application cycles can kick off pending software or Windows update installs on the target."
+                          },
+    "tech.show-eventlog":  {
+                               "summary":  "Lists the target\u0027s recent Critical and Error events from the System and Application logs — read-only, changes nothing.",
+                               "steps":  [
+                                             "Opens a remote PowerShell connection to the target computer",
+                                             "Reads the System and Application event logs for Critical and Error events from the last N hours (default 24)",
+                                             "Collects up to MaxEvents rows (default 40), newest first",
+                                             "Returns time, level, source, event ID, and first line of each event to the results table"
+                                         ],
+                               "impact":  "read-only",
+                               "warning":  ""
+                           },
+    "tech.start-taskmgr":  {
+                               "summary":  "Opens Task Manager on the logged-on user\u0027s desktop on the target computer via a temporary scheduled task.",
+                               "steps":  [
+                                             "Opens a remote PowerShell connection to the target computer",
+                                             "Registers a one-shot scheduled task (FSToolkit_LaunchTaskMgr) set to run taskmgr.exe in the INTERACTIVE session at highest privilege",
+                                             "Starts the task, which launches Task Manager on the logged-on user\u0027s screen",
+                                             "Waits a few seconds and checks the task result to confirm Task Manager actually started",
+                                             "Deletes (unregisters) the temporary scheduled task"
+                                         ],
+                               "impact":  "reversible",
+                               "warning":  ""
+                           },
+    "tech.switch-user":  {
+                             "summary":  "Drops the logged-on user on the target to the lock/logon screen without signing them out, keeping their session running.",
+                             "steps":  [
+                                           "Refuses to run if the target is the operator\u0027s own local machine (to avoid locking the technician out)",
+                                           "Runs quser.exe against the target to find the active console session and its user",
+                                           "If no one is logged on or no active session exists, reports that and does nothing",
+                                           "Runs tsdiscon.exe to disconnect that session, showing the Windows logon screen",
+                                           "Leaves the user\u0027s session and open programs running in the background (not signed out)"
+                                       ],
+                             "impact":  "disruptive",
+                             "warning":  "The logged-on user is bumped to the lock/logon screen and must re-enter their password to get back in; their session and open apps are preserved, not signed out."
+                         },
+    "tech.thinclient-write-filter":  {
+                                         "summary":  "Enables, disables, or refreshes policy for the Unified Write Filter on a Windows thin client; Enable and Disable reboot it.",
+                                         "steps":  [
+                                                       "Refuses the Enable/Disable modes if the target is the local machine (to avoid rebooting the FSToolkit host itself)",
+                                                       "Opens a remote PowerShell connection to the target thin client",
+                                                       "Enable mode: runs \u0027uwfmgr filter enable\u0027, waits 15 seconds, then immediately reboots the thin client",
+                                                       "Disable mode: runs \u0027uwfmgr filter disable\u0027, waits 15 seconds, then immediately reboots the thin client",
+                                                       "Gpupdate mode: runs \u0027gpupdate /force\u0027 only, with no reboot"
+                                                   ],
+                                         "impact":  "disruptive",
+                                         "warning":  "Enable and Disable toggle the write filter and force an immediate reboot ~15 seconds later, interrupting whoever is on the thin client; only Gpupdate mode is non-disruptive."
+                                     },
+    "tech.wfc-restart":  {
+                             "summary":  "Force-closes the frozen WFC/RA1000 client processes on the target and relaunches the Big RED E application on the user\u0027s desktop.",
+                             "steps":  [
+                                           "Opens a remote PowerShell connection to the target computer",
+                                           "Force-kills any running RA1000, WFC, WFC32, and WFC64 processes",
+                                           "Waits 2 seconds for them to close",
+                                           "Relaunches C:\\Program Files (x86)\\WFC\\BigRedE.exe via a one-shot interactive scheduled task in the logged-on user\u0027s session so the window is visible",
+                                           "Confirms a new Big RED E process actually appeared, then deletes the temporary scheduled task",
+                                           "Reports how many processes were killed and whether the relaunch succeeded"
+                                       ],
+                             "impact":  "disruptive",
+                             "warning":  "Force-kills the WFC/RA1000 client apps — any unsaved work in them is lost — before relaunching Big RED E."
+                         },
+    "software.uninstall-generic":  {
+                                       "summary":  "Silently uninstalls any installed program whose name matches a pattern you supply.",
+                                       "steps":  [
+                                                     "Opens a remote PowerShell connection to the target computer",
+                                                     "Searches the Windows uninstall registry (32- and 64-bit) for programs whose display name matches the given product name",
+                                                     "If nothing matches, reports zero and stops without changes",
+                                                     "Silently runs each matching program\u0027s uninstaller (MSI as /X /qn /norestart, other installers with /S), suppressing reboots",
+                                                     "Re-checks the registry to confirm each product\u0027s key is gone, then reports how many were matched and actually removed"
+                                                 ],
+                                       "impact":  "destructive",
+                                       "warning":  "Permanently uninstalls every installed program matching the name pattern; a too-broad name can remove more software than intended."
+                                   },
+    "software.uninstall-teams":  {
+                                     "summary":  "Completely removes Microsoft Teams (classic and new) from the machine for all users.",
+                                     "steps":  [
+                                                   "Opens a remote connection and force-closes any running Teams and new-Teams (ms-teams) processes",
+                                                   "Silently uninstalls the machine-wide Teams installer via MSI (no reboot)",
+                                                   "For every user profile, runs the per-user Teams uninstaller and then deletes that user\u0027s Teams app folder",
+                                                   "Removes the new Teams Store app (MSTeams) for all users and from the Windows provisioning image",
+                                                   "Reports how many Teams components were removed"
+                                               ],
+                                     "impact":  "destructive",
+                                     "warning":  "Permanently uninstalls all versions of Teams for every user on the machine and deletes their per-user Teams app data."
+                                 },
+    "software.uninstall-webex":  {
+                                     "summary":  "Completely uninstalls Cisco Webex and deletes each user\u0027s leftover Webex data.",
+                                     "steps":  [
+                                                   "Opens a remote connection and force-closes running Webex/Cisco Collab/atmgr processes",
+                                                   "Finds installed programs named \u0027Webex\u0027 or \u0027Cisco Webex\u0027 in the uninstall registry",
+                                                   "Silently uninstalls each matching product (no reboot)",
+                                                   "Deletes leftover per-user Webex data folders (AppData\\Local\\WebEx and AppData\\Roaming\\Cisco Webex) under every user profile",
+                                                   "Reports how many Webex components were removed"
+                                               ],
+                                     "impact":  "destructive",
+                                     "warning":  "Permanently uninstalls Cisco Webex and deletes every user\u0027s Webex data folders; not reversible."
+                                 },
+    "software.waves-maxxaudio":  {
+                                     "summary":  "Repairs Dell/Waves MaxxAudio by restarting its service and wiping every user\u0027s saved Waves audio settings.",
+                                     "steps":  [
+                                                   "Opens a remote connection to the target",
+                                                   "Looks for the WavesSysSvc audio service; if it is not installed, reports that and stops",
+                                                   "Force-restarts the Waves audio service, briefly interrupting audio playback",
+                                                   "Deletes the \u0027Waves Audio\u0027 roaming settings/profile folder for every user profile on the machine",
+                                                   "Confirms the service returned to Running and reports whether the repair succeeded"
+                                               ],
+                                     "impact":  "destructive",
+                                     "warning":  "Restarts the audio service and permanently deletes every user\u0027s saved Waves audio profiles/settings, which must be reconfigured."
+                                 },
+    "tech.autoruns-audit":  {
+                                "summary":  "Read-only scan of all startup/persistence entries that flags anything suspicious for the technician.",
+                                "steps":  [
+                                              "Opens a remote connection to the target",
+                                              "Temporarily loads the specified user\u0027s registry hive to read their startup entries (unloaded again when finished)",
+                                              "Reads every autorun source: Run/RunOnce keys, Startup folders, auto-start services, logon/boot scheduled tasks, and WMI permanent event subscriptions",
+                                              "Scores each entry for suspicion (temp/appdata location, unsigned binary, random or GUID-style filename, WMI subscription)",
+                                              "Returns the list (all entries, or only suspicious ones) and makes no permanent changes"
+                                          ],
+                                "impact":  "read-only",
+                                "warning":  ""
+                            },
+    "tech.auto-login-breaker":  {
+                                    "summary":  "Turns off Windows automatic sign-in so the machine asks for a password at the next boot.",
+                                    "steps":  [
+                                                  "Opens a remote connection to the target",
+                                                  "Deletes the Winlogon auto-logon registry values (AutoAdminLogon, DefaultUserName, DefaultPassword, DefaultDomainName, ForceAutoLogon)",
+                                                  "Reports that auto-logon was cleared"
+                                              ],
+                                    "impact":  "reversible",
+                                    "warning":  "Nothing reboots now, but at the next restart the machine will stop logging in automatically and will require a password; the stored auto-login password value is deleted."
+                                },
+    "tech.bitlocker-status":  {
+                                  "summary":  "Read-only report of BitLocker encryption and recovery-key status for every drive.",
+                                  "steps":  [
+                                                "Opens a remote connection to the target",
+                                                "Reads whether a TPM is present and ready",
+                                                "Reads the BitLocker status of every fixed drive: encryption/protection state, percent encrypted, protector types, whether a recovery key exists (and its IDs), and auto-unlock",
+                                                "Returns the report and makes no changes"
+                                            ],
+                                  "impact":  "read-only",
+                                  "warning":  ""
+                              },
+    "tech.bitlocker-toggle-protectors":  {
+                                             "summary":  "Suspends then immediately resumes BitLocker on C: to fix a drive that won\u0027t unlock.",
+                                             "steps":  [
+                                                           "Opens a remote connection to the target",
+                                                           "Checks BitLocker on C:; if protection is already Off, reports nothing to do and stops",
+                                                           "Suspends BitLocker protection on C: (protection turns Off momentarily)",
+                                                           "Waits two seconds, then resumes BitLocker protection on C:",
+                                                           "Verifies protection is back On; if it is not, fails loudly and warns that C: was left suspended (unprotected) and must be resumed manually"
+                                                       ],
+                                             "impact":  "reversible",
+                                             "warning":  "BitLocker protection on C: is briefly turned off during the toggle; if the resume step fails the drive is left unencrypted-protection-off until a technician runs Resume-BitLocker."
+                                         },
+    "maint.fix-bginfo":  {
+                             "summary":  "Repairs the BGInfo desktop overlay by closing BGInfo and clearing the user\u0027s cached wallpaper so it redraws cleanly.",
+                             "steps":  [
+                                           "Opens a remote (WinRM) connection to the target computer",
+                                           "Force-closes any running BGInfo processes",
+                                           "Looks up the target user\u0027s profile folder from the registry (falls back to whoever is logged in at the console)",
+                                           "Deletes that user\u0027s cached TranscodedWallpaper file so Windows regenerates it",
+                                           "Re-runs the BGInfo refresh scheduled task if one is configured",
+                                           "Reports whether the cache was cleared and the task ran"
+                                       ],
+                             "impact":  "reversible",
+                             "warning":  "Closes BGInfo and deletes the cached wallpaper file; the user\u0027s desktop wallpaper briefly resets while Windows rebuilds it."
+                         },
+    "maint.laptop-battery-status":  {
+                                        "summary":  "Reports the laptop\u0027s battery health, charge state, and cycle count without changing anything.",
+                                        "steps":  [
+                                                      "Opens a remote (WinRM) connection to the target computer",
+                                                      "Checks whether a battery is present",
+                                                      "Reads charge level, charging state, design capacity, and full-charge capacity from WMI",
+                                                      "Reads the battery cycle count",
+                                                      "Calculates battery health as current-vs-design capacity and returns the results"
+                                                  ],
+                                        "impact":  "read-only",
+                                        "warning":  ""
+                                    },
+    "maint.network-reset":  {
+                                "summary":  "Resets the computer\u0027s TCP/IP stack, Winsock, and DNS cache to fix most \u0027no internet\u0027 problems; a restart is required afterward.",
+                                "steps":  [
+                                              "Opens a remote (WinRM) connection to the target computer",
+                                              "Writes a helper PowerShell script into the Windows Temp folder",
+                                              "Creates and immediately starts a one-time SYSTEM scheduled task on the target",
+                                              "The task resets the TCP/IP stack (netsh int ip reset), resets Winsock, and flushes the DNS cache",
+                                              "Network connectivity is disrupted by the reset and a reboot is required for it to fully take effect",
+                                              "The task logs its outcome to %WINDIR%\\Temp and then deletes itself"
+                                          ],
+                                "impact":  "disruptive",
+                                "warning":  "Resets core network settings and interrupts connectivity; the machine must be restarted before networking works correctly again."
+                            },
+    "maint.pagefile-adjust":  {
+                                  "summary":  "Turns off Windows-managed virtual memory and sets a fixed page file size based on installed RAM; takes effect after a restart.",
+                                  "steps":  [
+                                                "Opens a remote (WinRM) connection to the target computer",
+                                                "Reads the amount of installed RAM",
+                                                "Turns off Windows automatic page file management",
+                                                "Writes a fixed page file size into the registry (minimum 1x RAM, maximum 1.5x RAM)",
+                                                "Verifies the new setting was saved; it applies on the next boot"
+                                            ],
+                                  "impact":  "reversible",
+                                  "warning":  "Changes virtual-memory configuration; a restart is required before the new page file size takes effect (can be undone with the \u0027reset to default\u0027 action)."
+                              },
+    "maint.pagefile-default":  {
+                                   "summary":  "Returns virtual memory to the Windows-managed default by re-enabling automatic page file sizing.",
+                                   "steps":  [
+                                                 "Opens a remote (WinRM) connection to the target computer",
+                                                 "Re-enables Windows automatic (system-managed) page file management",
+                                                 "Removes any manual page file size settings",
+                                                 "Re-checks and reports the resulting managed state"
+                                             ],
+                                   "impact":  "reversible",
+                                   "warning":  "A restart may be needed for the page file change to fully take effect."
+                               },
+    "maint.remove-autologon":  {
+                                   "summary":  "Disables kiosk-style automatic sign-in by deleting the stored autologon username, password, and related registry values.",
+                                   "steps":  [
+                                                 "Opens a remote (WinRM) connection to the target computer",
+                                                 "Checks the Winlogon registry key for autologon values",
+                                                 "Deletes AutoAdminLogon, DefaultUserName, DefaultPassword, DefaultDomainName, ForceAutoLogon, and AutoLogonCount if present",
+                                                 "Re-reads each value to confirm it was actually removed",
+                                                 "Reports whether all autologon values were successfully removed"
+                                             ],
+                                   "impact":  "reversible",
+                                   "warning":  "After this the computer will no longer log in automatically and a user must enter credentials at the next sign-in; the stored autologon password is deleted."
+                               },
+    "maint.remove-old-monitors":  {
+                                      "summary":  "Removes leftover \u0027ghost\u0027 monitor entries that are remembered but no longer connected, so Windows re-detects displays cleanly.",
+                                      "steps":  [
+                                                    "Opens a remote (WinRM) connection to the target computer",
+                                                    "Lists monitor devices that are remembered but not currently attached (ghosts)",
+                                                    "If none are found, reports zero removed and stops",
+                                                    "For each ghost monitor, uninstalls the device with pnputil and deletes its registry Enum key",
+                                                    "Reports how many stale monitors were removed (a reboot may be pending for some)"
+                                                ],
+                                      "impact":  "reversible",
+                                      "warning":  "Only disconnected/ghost monitors are removed; connected displays are left alone and Windows re-detects real monitors automatically."
+                                  },
+    "maint.reset-browser":  {
+                                "summary":  "Resets the chosen browser to defaults by wiping its profile — for Chrome/Edge this permanently deletes the user\u0027s bookmarks, passwords, extensions, and history.",
+                                "steps":  [
+                                              "Opens a remote (WinRM) connection to the target computer (Browser choice: Chrome, Edge, or IE)",
+                                              "For IE: clears all browsing history, cookies, cache, saved form data, and saved passwords",
+                                              "For Chrome/Edge: requires a target user and refuses to run without one (to avoid wiping every user)",
+                                              "For Chrome/Edge: force-closes the browser, then recursively deletes the contents of the user\u0027s Default profile folder (bookmarks, saved passwords, extensions, history, and settings)",
+                                              "Reports which browser was reset and what was cleared"
+                                          ],
+                                "impact":  "destructive",
+                                "warning":  "Permanently deletes the user\u0027s browser profile — bookmarks, saved passwords, extensions, and history are lost and cannot be recovered; confirm the correct user first."
+                            },
+    "tech.clear-credentials":  {
+                                   "summary":  "Deletes the saved Windows Credential Manager credentials for a specific user (or for every user on the machine if none is named) on the target computer.",
+                                   "steps":  [
+                                                 "Opens a remote WinRM connection to the target computer",
+                                                 "Determines the target: the named user (resolved to their profile via SID), or EVERY real user profile on the machine if no user is named",
+                                                 "Locates each target user\u0027s Windows Credential Manager store folders inside their profile (AppData\\Roaming and AppData\\Local\\Microsoft\\Credentials)",
+                                                 "Permanently deletes every saved credential file found in those folders (files currently in use are skipped)",
+                                                 "Reports how many credential files were cleared, attempted, and skipped"
+                                             ],
+                                   "impact":  "destructive",
+                                   "warning":  "Permanently deletes saved Windows credentials; affected users must re-enter passwords for shares/mapped drives. If no user is specified it wipes credentials for ALL users on the machine."
+                               },
+    "tech.computer-management-remote":  {
+                                            "summary":  "Opens the Computer Management console on the technician\u0027s own PC, pointed at the target computer.",
+                                            "steps":  [
+                                                          "Launches compmgmt.msc (Computer Management) locally on the technician\u0027s workstation",
+                                                          "Points that console at the target computer using the /computer=\u003ctarget\u003e switch",
+                                                          "Does not execute anything on the target itself; it only opens the management GUI locally"
+                                                      ],
+                                            "impact":  "read-only",
+                                            "warning":  ""
+                                        },
+    "tech.fix-profile-service":  {
+                                     "summary":  "Repairs the broken Default user profile on the target by taking ownership and resetting its permissions, so new logons stop failing with a Profile Service error.",
+                                     "steps":  [
+                                                   "Opens a remote WinRM connection to the target computer",
+                                                   "Verifies the C:\\Users\\Default profile folder exists",
+                                                   "Takes ownership of C:\\Users\\Default and everything under it (takeown /R)",
+                                                   "Resets all file and folder permissions under C:\\Users\\Default back to Windows defaults (icacls /reset /T)",
+                                                   "Deletes the RefCount and State registry values from the Default profile\u0027s ProfileList entry so Windows stops treating it as corrupt",
+                                                   "Reports that a restart is required for the fix to take effect"
+                                               ],
+                                     "impact":  "destructive",
+                                     "warning":  "Recursively overwrites ownership and permissions on the entire Default profile tree (the prior ACLs cannot be restored) and requires a reboot before the fix applies."
+                                 },
+    "tech.generate-computer-report":  {
+                                          "summary":  "Collects hardware and OS details from the target and saves them as a one-page HTML report on the technician\u0027s machine.",
+                                          "steps":  [
+                                                        "Opens a read-only CIM/WMI session to the target computer",
+                                                        "Reads system details: manufacturer/model, serial number, BIOS, CPU, RAM, OS version, last boot time, and free space on fixed drives",
+                                                        "Closes the CIM session",
+                                                        "Writes a one-page HTML report to a file (the technician\u0027s temp folder by default, or a supplied output path)",
+                                                        "Returns the path to the generated report file"
+                                                    ],
+                                          "impact":  "read-only",
+                                          "warning":  ""
+                                      },
+    "tech.autoruns":  {
+                          "summary":  "Lists every startup/auto-run and persistence entry on the target (registry Run keys, Startup folders, auto-start services, and logon/boot scheduled tasks) without changing anything.",
+                          "steps":  [
+                                        "Opens a remote WinRM connection to the target computer",
+                                        "Reads all machine-wide auto-start entries: HKLM Run/RunOnce keys (32 and 64 bit), the All-Users Startup folder, auto-start services, and logon/boot scheduled tasks",
+                                        "Resolves the target user (named user, else whoever is interactively logged in) and temporarily loads their NTUSER.DAT registry hive if it is not already mounted",
+                                        "Reads that user\u0027s Run/RunOnce keys and personal Startup folder, then unloads the temporarily loaded hive",
+                                        "Returns the combined list of startup/persistence entries; nothing is modified"
+                                    ],
+                          "impact":  "read-only",
+                          "warning":  ""
+                      },
+    "tech.id-usb-devices":  {
+                                "summary":  "Lists the USB devices on the target and flags any removable mass-storage drives for security review.",
+                                "steps":  [
+                                              "Opens a remote WinRM connection to the target computer",
+                                              "Enumerates all USB PnP devices along with their status and instance IDs",
+                                              "Flags any device that looks like removable mass storage (disk/flash/UFD) as a potential data-exfil risk",
+                                              "Returns the device list sorted with mass-storage devices first; nothing is changed"
+                                          ],
+                                "impact":  "read-only",
+                                "warning":  ""
+                            },
+    "tech.list-cshare":  {
+                             "summary":  "Lists the files and folders in a path on the target\u0027s C: drive over the SMB admin share, without opening Explorer.",
+                             "steps":  [
+                                           "Builds a path to the target\u0027s C: drive via the \\\\\u003ccomputer\u003e\\c$ admin share over SMB (or the local C:\\ path if the target is the local machine)",
+                                           "Verifies that the path exists",
+                                           "Lists the files and folders at that path, optionally recursing into subfolders when requested",
+                                           "Returns up to a row limit (default 500 rows) with name, type, size in MB, and last-modified time; nothing is changed"
+                                       ],
+                             "impact":  "read-only",
+                             "warning":  ""
+                         },
+    "tech.logoff-user":  {
+                             "summary":  "Forcibly logs off the currently active user session on the target workstation.",
+                             "steps":  [
+                                           "Runs quser against the target to list logged-on sessions",
+                                           "If nobody is signed in or no Active session exists, reports that and stops without doing anything",
+                                           "Identifies the active user session and its session ID",
+                                           "Forcibly logs off that session with logoff.exe, closing the user\u0027s apps and discarding any unsaved work",
+                                           "Reports the session ID that was logged off"
+                                       ],
+                             "impact":  "disruptive",
+                             "warning":  "Immediately forces the signed-in user off with no prompt; any unsaved work in their open applications will be lost."
+                         },
+    "software.midas-ie-hosting":  {
+                                      "summary":  "Opens a remote connection to the PC and edits the Windows registry so the Midas application renders web content using 64-bit Internet Explorer 11 mode.",
+                                      "steps":  [
+                                                    "Opens a remote PowerShell connection to the target PC",
+                                                    "If the Midas settings registry keys exist, sets \u0027HostBrowser64Bit\u0027 to 1 to enable 64-bit IE hosting",
+                                                    "Creates the Internet Explorer FEATURE_BROWSER_EMULATION registry keys if they are missing",
+                                                    "Sets midas.exe to IE11 browser emulation (value 11001) in both the 32-bit and 64-bit registry hives",
+                                                    "Reports how many keys were changed; makes no other changes and does not reboot"
+                                                ],
+                                      "impact":  "reversible",
+                                      "warning":  "Site-specific: writes to system-wide (HKLM) registry keys; confirm the Midas install/version paths match this machine before running."
+                                  },
+    "software.msi-installer-fix":  {
+                                       "summary":  "Opens a remote connection and re-registers the Windows Installer service to fix broken MSI installations; a restart is needed afterward.",
+                                       "steps":  [
+                                                     "Opens a remote PowerShell connection to the target PC",
+                                                     "Force-stops the Windows Installer service (msiserver)",
+                                                     "Unregisters the Windows Installer engine (msiexec /unregister)",
+                                                     "Re-registers the Windows Installer engine (msiexec /regserver)",
+                                                     "Restarts the Windows Installer service",
+                                                     "Reports success and flags that a reboot is required"
+                                                 ],
+                                       "impact":  "disruptive",
+                                       "warning":  "Temporarily stops the Windows Installer service, so any MSI install or uninstall will fail during the run; a reboot is required afterward."
+                                   },
+    "software.o365-quick-repair-x86":  {
+                                           "summary":  "Opens a remote connection and launches a silent Office Click-to-Run \u0027Quick Repair\u0027 on the 32-bit Office installation.",
+                                           "steps":  [
+                                                         "Opens a remote PowerShell connection to the target PC",
+                                                         "Looks for the 32-bit Office Click-to-Run client (OfficeC2RClient.exe under Program Files (x86))",
+                                                         "Fails with an error if 32-bit Office is not installed there",
+                                                         "Starts a silent Quick Repair of Office (no prompts or UI shown to the user)",
+                                                         "Lets the repair continue in the background for roughly 2-5 minutes"
+                                                     ],
+                                           "impact":  "disruptive",
+                                           "warning":  "The repair will close any open Office apps (Word, Outlook, Excel, etc.); tell the user to save and close their work first."
+                                       },
+    "software.office-removal":  {
+                                    "summary":  "Opens a remote connection and uninstalls Microsoft Office from the PC, removing both Click-to-Run and MSI-based Office products.",
+                                    "steps":  [
+                                                  "Opens a remote PowerShell connection to the target PC",
+                                                  "If Click-to-Run Office is present, silently uninstalls it (auto-detecting 32- or 64-bit)",
+                                                  "Scans the uninstall registry for MSI-based \u0027Microsoft Office\u0027 products",
+                                                  "Silently uninstalls each MSI Office product (msiexec /X, quiet, no reboot)",
+                                                  "Reports how many products were removed and recommends running Microsoft SaRA for a full cleanup"
+                                              ],
+                                    "impact":  "destructive",
+                                    "warning":  "Permanently uninstalls Microsoft Office; the user loses Office until it is reinstalled, and some leftovers may remain (run SaRA to finish)."
+                                },
+    "software.onedrive-sync-fix":  {
+                                       "summary":  "Opens a remote connection, force-closes OneDrive, deletes the target user\u0027s local OneDrive settings/cache, then resets and relaunches the client.",
+                                       "steps":  [
+                                                     "Opens a remote PowerShell connection to the target PC",
+                                                     "Force-kills all running OneDrive processes",
+                                                     "Finds the target user\u0027s Windows profile folder by resolving their account name to a SID",
+                                                     "Deletes the contents of that user\u0027s OneDrive settings, logs, and setup-logs folders",
+                                                     "Runs OneDrive.exe /reset to reset the sync engine",
+                                                     "Relaunches OneDrive, which then re-syncs from scratch"
+                                                 ],
+                                       "impact":  "disruptive",
+                                       "warning":  "Clears the user\u0027s local OneDrive settings and forces a full re-sync (heavy on large accounts, may re-download files); it does not delete the user\u0027s synced documents."
+                                   },
+    "software.snmp-install":  {
+                                  "summary":  "Opens a remote connection and installs the Windows SNMP optional feature if it is not already present.",
+                                  "steps":  [
+                                                "Opens a remote PowerShell connection to the target PC",
+                                                "Lists the available SNMP Windows optional-feature capabilities",
+                                                "Installs any SNMP capability that is not already installed",
+                                                "Re-checks each one and confirms it actually reached the \u0027Installed\u0027 state",
+                                                "Reports how many SNMP features installed, failing clearly if the install did not take"
+                                            ],
+                                  "impact":  "reversible",
+                                  "warning":  ""
+                              },
+    "software.sw-center-update-fix":  {
+                                          "summary":  "Opens a remote connection and clears the ConfigMgr (SCCM) client download cache, restarts its agent, and re-triggers update evaluation to fix stuck Software Center updates.",
+                                          "steps":  [
+                                                        "Opens a remote PowerShell connection to the target PC",
+                                                        "Checks the ConfigMgr client (ccmexec) is installed and starts it if stopped (fails clearly if not present)",
+                                                        "Clears the SCCM client download cache via the supported COM API (deletes cached content not in active use)",
+                                                        "Restarts the ConfigMgr agent service (ccmexec)",
+                                                        "Triggers the Software Update Scan and Deployment Evaluation cycles",
+                                                        "Reports what was cleared and which cycles fired; deliberately does NOT wipe execution history"
+                                                    ],
+                                          "impact":  "disruptive",
+                                          "warning":  "Restarts the ConfigMgr agent and deletes its download cache (content will be re-downloaded); it does not uninstall any already-installed software."
+                                      },
+    "software.uninstall-citrix":  {
+                                      "summary":  "Opens a remote connection and uninstalls Citrix Workspace/Receiver, then deletes leftover Citrix folders if every product was removed cleanly.",
+                                      "steps":  [
+                                                    "Opens a remote PowerShell connection to the target PC",
+                                                    "Finds all installed Citrix Workspace, Receiver, and Online products in the uninstall registry",
+                                                    "Silently uninstalls each one (via msiexec /X or TrolleyExpress /silent, no reboot)",
+                                                    "Only if every uninstall succeeded, deletes the leftover Citrix folders in Program Files, Program Files (x86), and ProgramData",
+                                                    "Reports how many components were removed; fails (and leaves folders intact) if any uninstall failed"
+                                                ],
+                                      "impact":  "destructive",
+                                      "warning":  "Permanently uninstalls Citrix and deletes its program and data folders; the user loses Citrix access until it is reinstalled."
+                                  },
+    "maint.restore-user-profile":  {
+                                       "summary":  "Copies a user\u0027s backed-up files from a backup share back into their C:\\Users profile folder on the target, overwriting matching files that are already there.",
+                                       "steps":  [
+                                                     "Checks that a user name was supplied and that the backup source path is reachable (stops if either is missing).",
+                                                     "Works out the destination: local C:\\Users\\\u003cuser\u003e for a local target, or \\\\\u003ccomputer\u003e\\C$\\Users\\\u003cuser\u003e for a remote one.",
+                                                     "Creates the destination profile folder if it does not already exist.",
+                                                     "Runs robocopy to copy every file and subfolder from the backup into the user\u0027s profile folder, overwriting existing files that have the same name.",
+                                                     "Reports the robocopy exit code and whether the copy succeeded."
+                                                 ],
+                                       "impact":  "destructive",
+                                       "warning":  "Overwrites existing files in the user\u0027s live profile with the backup copies; newer current files can be replaced and are not easily recovered."
+                                   },
+    "maint.site-not-secure-fix":  {
+                                      "summary":  "Refreshes the target machine\u0027s trusted root certificates from Windows Update and clears its SSL cache to fix browser \u0027site not secure\u0027 errors.",
+                                      "steps":  [
+                                                    "Opens a remote PowerShell session to the target.",
+                                                    "Downloads the current root CA certificates from Windows Update into a temporary .sst file.",
+                                                    "Imports those certificates into the machine-wide Trusted Root certificate store.",
+                                                    "Deletes the temporary .sst file.",
+                                                    "Clears the machine\u0027s certificate/SSL URL cache (certutil -urlcache delete).",
+                                                    "Reports whether the root CA store was refreshed."
+                                                ],
+                                      "impact":  "reversible",
+                                      "warning":  "Changes the machine-wide trusted-root certificate store and clears the SSL cache, affecting certificate trust for every user on the target."
+                                  },
+    "maint.speed-up-shutdown":  {
+                                    "summary":  "Lowers Windows service and app shutdown-timeout registry values (machine-wide and for one user) so the target shuts down faster.",
+                                    "steps":  [
+                                                  "Opens a remote session to the target.",
+                                                  "Sets the machine-wide WaitToKillServiceTimeout registry value to 2000 ms.",
+                                                  "Resolves the target user (or the logged-in user) and loads their registry hive if they are not currently logged in.",
+                                                  "Sets that user\u0027s HungAppTimeout and WaitToKillAppTimeout to 2000 ms and turns on AutoEndTasks.",
+                                                  "Unloads the user\u0027s hive and reports which changes actually succeeded."
+                                              ],
+                                    "impact":  "reversible",
+                                    "warning":  "Enabling AutoEndTasks means future shutdowns force-close that user\u0027s apps without a save prompt, so unsaved work can be lost."
+                                },
+    "maint.usb-port-fix":  {
+                               "summary":  "Removes the target\u0027s USB root hub devices so Windows rebuilds them, then forcibly restarts the workstation.",
+                               "steps":  [
+                                             "Opens a remote session to the target.",
+                                             "Finds all USB root hub devices that are currently reporting OK.",
+                                             "Removes each USB root hub with pnputil, disconnecting the USB devices attached to them.",
+                                             "If every targeted hub was removed successfully, schedules a forced restart of the workstation in 30 seconds.",
+                                             "Reports how many hubs were removed and whether a restart was scheduled."
+                                         ],
+                               "impact":  "disruptive",
+                               "warning":  "Forcibly restarts the workstation in 30 seconds and drops all USB devices (including USB keyboard/mouse) until Windows rebuilds them after the reboot."
+                           },
+    "printer.get-default":  {
+                                "summary":  "Reads and reports which printer is set as the default for a specific user on the target, without changing anything.",
+                                "steps":  [
+                                              "Opens a remote session to the target.",
+                                              "Resolves the target user\u0027s SID (or the interactively logged-in user if none was given).",
+                                              "Loads that user\u0027s registry hive if it is not already loaded (read-only).",
+                                              "Reads the user\u0027s default printer name and port from the registry.",
+                                              "Looks up the driver, port, and network details for that printer.",
+                                              "Unloads the hive if it loaded one and returns the default printer info."
+                                          ],
+                                "impact":  "read-only",
+                                "warning":  ""
+                            },
+    "printer.install":  {
+                            "summary":  "Installs a printer on the target, either a network queue connection or a local printer using a named driver and port.",
+                            "steps":  [
+                                          "Opens a remote session to the target.",
+                                          "For a network path (\\\\server\\queue): adds it as a per-user printer connection under the account FSToolkit connected as.",
+                                          "For a local printer: verifies the named driver exists in the driver store and the port exists, creating a named non-hardware port only if needed (hardware USB/LPT/COM ports are never fabricated).",
+                                          "Adds the local printer with the given name, driver, and port.",
+                                          "Verifies the printer now exists and reports the result."
+                                      ],
+                            "impact":  "reversible",
+                            "warning":  "For network printers the connection is created under the account FSToolkit connected as (often the technician/admin), not necessarily the logged-in end user."
+                        },
+    "printer.list-remote":  {
+                                "summary":  "Lists every printer installed on the target with its driver, port, and default flag, without changing anything.",
+                                "steps":  [
+                                              "Opens a remote session to the target.",
+                                              "Resolves the target or logged-in user and loads their registry hive if needed (read-only).",
+                                              "Reads that user\u0027s default printer name from the registry, then unloads the hive.",
+                                              "Enumerates every installed printer and returns its name, driver, port, shared status, type, and whether it is the default."
+                                          ],
+                                "impact":  "read-only",
+                                "warning":  ""
+                            },
+    "printer.print-management":  {
+                                     "summary":  "Reports a summary of the target\u0027s printers and their print-queue health, and opens the Print Management console only when the target is the local machine.",
+                                     "steps":  [
+                                                   "Opens a remote session to the target.",
+                                                   "Resolves the user\u0027s default printer from their registry hive, loading and unloading it if needed (read-only).",
+                                                   "Lists each printer with its status, port, driver, and its queued and stuck job counts.",
+                                                   "If (and only if) the target is the local machine, opens the Print Management console (printmanagement.msc).",
+                                                   "Returns the printer and queue summary."
+                                               ],
+                                     "impact":  "read-only",
+                                     "warning":  ""
+                                 },
+    "process.stop-service":  {
+                                 "summary":  "Force-stops a named Windows service on the target computer without disabling it.",
+                                 "steps":  [
+                                               "Opens a remote PowerShell (WinRM) connection to the target computer",
+                                               "Looks up the specified Windows service by name and fails if it does not exist",
+                                               "Force-stops the service immediately, terminating it even if busy",
+                                               "Reads and reports the service\u0027s new status",
+                                               "Leaves the service stopped but NOT disabled, so it can start again on reboot or be started manually"
+                                           ],
+                                 "impact":  "disruptive",
+                                 "warning":  "Force-stops a running service and interrupts anything using it; stopping a critical service can disrupt the user\u0027s work until the service is restarted."
+                             },
+    "software.ambir-removal":  {
+                                   "summary":  "Uninstalls all Ambir scanner software and deletes its leftover folders on the target.",
+                                   "steps":  [
+                                                 "Opens a remote connection to the target computer",
+                                                 "Scans the uninstall registry (64- and 32-bit) for any product whose name starts with \u0027Ambir\u0027",
+                                                 "Runs each match\u0027s uninstaller silently (msiexec /x for MSI, or /S /silent /quiet for EXE), uninstalling the software",
+                                                 "Recursively deletes the Ambir folders under C:\\Program Files, C:\\Program Files (x86), and C:\\ProgramData",
+                                                 "Reports how many products were uninstalled and how many folders were removed"
+                                             ],
+                                   "impact":  "destructive",
+                                   "warning":  "Permanently uninstalls every Ambir product and deletes its program and data folders; this removes the software and is not easily undone."
+                               },
+    "software.deploy-software":  {
+                                     "summary":  "Copies an installer to the target and runs it silently with admin rights to install software.",
+                                     "steps":  [
+                                                   "Checks the installer exists on your machine and is a .msi or .exe",
+                                                   "Copies the installer to the target over its C$ admin share into the staging folder (default C:\\Windows\\Temp\\FSDeploy)",
+                                                   "Verifies the copy with a SHA-256 hash match and aborts if it does not match",
+                                                   "Runs the installer silently on the target with admin rights and waits for it to finish",
+                                                   "Deletes the staged installer from the target afterward unless \u0027Keep installer\u0027 is set",
+                                                   "Reports the installer\u0027s exit code and whether a reboot is required"
+                                               ],
+                                     "impact":  "disruptive",
+                                     "warning":  "Runs an arbitrary installer with admin rights on the target; the actual effect depends entirely on that installer and it may require a reboot (exit code 3010)."
+                                 },
+    "software.adobe-reader-ie":  {
+                                     "summary":  "Re-enables the Adobe Reader add-on in Internet Explorer by editing registry values.",
+                                     "steps":  [
+                                                   "Opens a remote connection to the target computer",
+                                                   "Sets the \u0027NoExplorer\u0027 value to 0 on the Adobe Reader IE add-on (BHO) registry keys, 64- and 32-bit, re-enabling it",
+                                                   "Sets the add-on\u0027s approval value in Internet Explorer\u0027s ApprovedExtensionsMigration keys",
+                                                   "Reads the values back to confirm the changes actually took effect",
+                                                   "Reports how many add-on keys were found and successfully enabled"
+                                               ],
+                                     "impact":  "reversible",
+                                     "warning":  ""
+                                 },
+    "software.font-folder-fix":  {
+                                     "summary":  "Repairs permissions on the C:\\Windows\\Fonts folder so font installers stop failing with \u0027Access denied\u0027.",
+                                     "steps":  [
+                                                   "Opens a remote connection to the target computer",
+                                                   "Recursively resets all NTFS permissions on C:\\Windows\\Fonts and everything inside it back to inherited defaults (icacls /reset)",
+                                                   "Grants the local Users group Read \u0026 Execute across the whole folder tree",
+                                                   "Grants Authenticated Users Modify rights across the whole folder tree",
+                                                   "Reports that the fix was applied"
+                                               ],
+                                     "impact":  "reversible",
+                                     "warning":  "Recursively resets permissions on the entire Fonts folder tree, which removes any custom or explicit permissions previously set there."
+                                 },
+    "software.java-site-list":  {
+                                    "summary":  "Adds a website URL to the specified user\u0027s Java security exception (exception.sites) list.",
+                                    "steps":  [
+                                                  "Requires a target user and fails clearly if none is supplied",
+                                                  "Opens a remote connection and resolves the target user\u0027s SID and profile folder",
+                                                  "Opens that user\u0027s Java exception.sites file, creating the folder if it does not exist",
+                                                  "Appends the supplied site URL only if it is not already listed",
+                                                  "Reports whether the URL was added and the new total number of sites"
+                                              ],
+                                    "impact":  "reversible",
+                                    "warning":  "Adds the site to Java\u0027s security exception list, which lowers Java\u0027s security prompts and blocking for that site."
+                                },
+    "software.lawson-status-bar":  {
+                                       "summary":  "Applies the Lawson status-bar registry fix by setting StatusBar=1 for the machine and the target user.",
+                                       "steps":  [
+                                                     "Opens a remote connection to the target computer",
+                                                     "Sets the \u0027StatusBar\u0027 DWORD value to 1 under the machine-wide Lawson Portal registry keys (64- and 32-bit)",
+                                                     "If a target user is supplied, loads that user\u0027s registry hive if needed, sets StatusBar=1 in their Lawson Portal key, then unloads the hive",
+                                                     "Reads each write back to confirm it persisted and counts only verified changes",
+                                                     "Reports the number of registry keys patched"
+                                                 ],
+                                       "impact":  "reversible",
+                                       "warning":  "Site-specific: the exact Lawson registry paths and values vary by version — confirm they match your install before running."
+                                   },
+    "software.macess-crypto":  {
+                                   "summary":  "Fixes Macess crypto/LDAP errors by deleting its config/crypto files and restarting its services (machine restart required after).",
+                                   "steps":  [
+                                                 "Opens a remote connection to the target computer",
+                                                 "Force-stops all Macess-related Windows services to release file locks",
+                                                 "Deletes the Macess config files C:\\ProgramData\\Macess\\config.xml and C:\\ProgramData\\Macess\\crypto.dat",
+                                                 "Restarts (starts) the Macess services that were stopped",
+                                                 "Reports how many files were cleared, how many services were restarted, and that a machine restart is required"
+                                             ],
+                                   "impact":  "destructive",
+                                   "warning":  "Deletes Macess config and crypto files (crypto/key state is not recoverable) and requires a full machine restart afterward; site-specific — verify the paths match your install first."
+                               },
+    "tech.map-network-drives":  {
+                                    "summary":  "Places a desktop shortcut on the target machine that, when the user runs it, maps the standard company network drives.",
+                                    "steps":  [
+                                                  "Opens a remote connection to the target computer",
+                                                  "Creates the folder C:\\ProgramData\\FSToolkit if it does not already exist",
+                                                  "Writes a batch file (MapNetworkDrives.bat) containing \u0027net use\u0027 commands for the H:, S:, and P: drives",
+                                                  "Creates a \u0027MapNetworkDrives\u0027 shortcut on the all-users Public Desktop pointing to that batch file",
+                                                  "Does not map the drives itself — the drives are only mapped later when the user double-clicks the shortcut"
+                                              ],
+                                    "impact":  "reversible",
+                                    "warning":  "The drive targets are placeholder \\\\fileserver paths that must be customized for your organization first, or the shortcut will map to servers that do not exist."
+                                },
+    "tech.network-reset-dhcp":  {
+                                    "summary":  "Wipes any static IP settings on the target and forces every active network adapter back to automatic (DHCP) addressing, briefly knocking the machine off the network.",
+                                    "steps":  [
+                                                  "Opens a remote connection to the target computer",
+                                                  "Lists every network adapter that is currently Up",
+                                                  "Writes a helper script to C:\\Windows\\Temp and registers a one-shot SYSTEM scheduled task set to run in about 5 seconds",
+                                                  "That task switches every active adapter to DHCP, clears its DNS servers, and removes any manually configured static IP addresses",
+                                                  "Releases and renews the DHCP lease and flushes the DNS cache",
+                                                  "Briefly drops the target\u0027s network connectivity while it re-acquires an address, then deletes its own task and temp script"
+                                              ],
+                                    "impact":  "disruptive",
+                                    "warning":  "The target briefly loses all network connectivity (and possibly remote access) while it renews, and any manually configured static IP/DNS settings are permanently wiped."
+                                },
+    "tech.pull-file-cshare":  {
+                                  "summary":  "Copies a single file off the target machine\u0027s C: drive down to the technician\u0027s workstation, without changing anything on the target.",
+                                  "steps":  [
+                                                "Locates the requested file on the target via its C$ admin share (or the local C: drive if the target is this machine)",
+                                                "Fails if the source file is not found on the target",
+                                                "Creates the destination folder on the technician\u0027s workstation if needed",
+                                                "Refuses to overwrite an existing destination file unless the Overwrite switch is set",
+                                                "Copies the file down to the technician\u0027s workstation",
+                                                "Computes SHA256 hashes of both copies to confirm the transfer matches"
+                                            ],
+                                  "impact":  "read-only",
+                                  "warning":  "The target is only read from; if the Overwrite switch is set, an existing file at the destination on the technician\u0027s own workstation is replaced."
+                              },
+    "tech.push-file-cshare":  {
+                                  "summary":  "Copies a single file from the technician\u0027s workstation onto the target machine\u0027s C: drive and verifies it was written correctly.",
+                                  "steps":  [
+                                                "Verifies the source exists on the technician\u0027s workstation and is a file, not a folder",
+                                                "Connects to the target\u0027s C$ admin share (or writes to the local C: drive if the target is this machine)",
+                                                "Creates the destination folder on the target if it does not exist",
+                                                "Refuses to overwrite an existing file at the destination unless the Overwrite switch is set",
+                                                "Copies the file onto the target\u0027s C: drive",
+                                                "Computes SHA256 hashes of both copies to confirm the file was written correctly"
+                                            ],
+                                  "impact":  "reversible",
+                                  "warning":  "If the Overwrite switch is set, an existing file at the destination path on the target is replaced."
+                              },
+    "tech.remove-outlook-profile":  {
+                                        "summary":  "Deletes a specific user\u0027s Outlook profile on the target so Outlook rebuilds a fresh one the next time that user opens it.",
+                                        "steps":  [
+                                                      "Opens a remote connection to the target computer",
+                                                      "Looks up the specified user\u0027s account SID and local profile; if they have no profile on the machine, it does nothing",
+                                                      "If the user is not currently logged on, loads their registry hive (NTUSER.DAT) from disk",
+                                                      "Deletes all of the user\u0027s Outlook profile registry keys (Office 2016 and 2013, plus the Windows Messaging Subsystem profiles)",
+                                                      "Unloads the registry hive",
+                                                      "Leaves the user with no Outlook profile, so Outlook creates a new empty one at next launch"
+                                                  ],
+                                        "impact":  "destructive",
+                                        "warning":  "Permanently deletes the user\u0027s Outlook profile settings; on next launch they must reconfigure their accounts and re-download their mailbox."
+                                    },
+    "tech.remove-temp-profiles":  {
+                                      "summary":  "Deletes leftover TEMP user profiles (created when Windows fails to load a real profile) from the target\u0027s disk and registry.",
+                                      "steps":  [
+                                                    "Opens a remote connection to the target computer",
+                                                    "Scans C:\\Users for folders named TEMP (including variants like TEMP.domain or TEMP.001)",
+                                                    "Permanently deletes each matching folder and all of its contents",
+                                                    "Removes stale ProfileList registry entries that point at those TEMP paths",
+                                                    "Reports how many were removed, and reports failure if any deletion did not fully succeed"
+                                                ],
+                                      "impact":  "destructive",
+                                      "warning":  "Permanently deletes all TEMP profile folders and everything inside them on the target."
+                                  },
+    "tech.remove-unknown-profiles":  {
+                                         "summary":  "Deletes orphaned user profiles on the target whose account no longer exists in Active Directory, with safety guards to avoid removing valid ones.",
+                                         "steps":  [
+                                                       "Opens a remote connection to the target computer",
+                                                       "Aborts immediately without deleting anything if the domain secure channel is down (so valid profiles are not mistaken for orphans)",
+                                                       "Reads the ProfileList registry, considering only real user SIDs (S-1-5-21-...)",
+                                                       "Skips built-in/service accounts and any profile that is currently loaded or in use",
+                                                       "For each SID that definitively maps to no account, permanently deletes its profile folder under C:\\Users and its registry entry",
+                                                       "Reports how many profiles were removed and how many were skipped"
+                                                   ],
+                                         "impact":  "destructive",
+                                         "warning":  "Permanently deletes the profile folders and registry entries of accounts that no longer resolve in Active Directory; verify the machine is healthy on the domain first."
+                                     },
+    "tech.remove-user-profile":  {
+                                     "summary":  "Completely removes one or more named users\u0027 Windows profiles from the target, deleting both their registry entry and all of their profile files.",
+                                     "steps":  [
+                                                   "Opens a remote connection to the target computer",
+                                                   "Splits the provided comma-separated list of usernames",
+                                                   "For each user, finds their profile by exact path, resolved SID, or a matching profile folder",
+                                                   "Permanently deletes each matched profile — both the ProfileList registry entry and the entire profile folder on disk (via Win32_UserProfile)",
+                                                   "Reports, for each user, whether the profile was removed or not found"
+                                               ],
+                                     "impact":  "destructive",
+                                     "warning":  "Permanently deletes the named user(s)\u0027 entire Windows profile — all of their files, settings, and desktop data on the target."
+                                 },
+    "maint.autologon-creds-cleanup":  {
+                                          "summary":  "Clears one specific user\u0027s cached Office 365 / Microsoft sign-in tokens so they are forced to sign in to Office again.",
+                                          "steps":  [
+                                                        "Requires a target user name and stops with an error if none is given",
+                                                        "Opens a remote PowerShell (WinRM) connection to the target computer",
+                                                        "Looks up that user\u0027s SID and on-disk profile folder from the registry",
+                                                        "Deletes the user\u0027s O365 IdentityCache folder",
+                                                        "Deletes the contents of the user\u0027s WAM (AAD BrokerPlugin) TokenBroker cache",
+                                                        "Only if the script is running as that same user, deletes their saved Microsoft/Office logins from Credential Manager; otherwise skips this and reports it as not done"
+                                                    ],
+                                          "impact":  "destructive",
+                                          "warning":  "Signs the user out of Office 365 by permanently deleting their cached tokens; they must sign back in. Credential Manager entries are only touched when run as that user."
+                                      },
+    "maint.backup-user-profile":  {
+                                      "summary":  "Copies a user\u0027s profile folders to a backup location, leaving the original untouched.",
+                                      "steps":  [
+                                                    "Requires a target user and a backup destination path, and errors if the profile is not reachable",
+                                                    "Reaches the profile at C:\\Users\\\u003cuser\u003e locally, or via the \\\\computer\\C$ admin share for a remote machine",
+                                                    "Creates a new dated destination folder under the backup path",
+                                                    "Copies all profile subfolders to the backup with robocopy, excluding AppData/Application Data and junction points",
+                                                    "Reports the robocopy exit code and whether it succeeded"
+                                                ],
+                                      "impact":  "reversible",
+                                      "warning":  "Only reads from the source (nothing on the target is changed or deleted), but AppData is deliberately excluded, so Outlook data, browser data, and app settings are NOT backed up."
+                                  },
+    "maint.chrome-removal":  {
+                                 "summary":  "Uninstalls Google Chrome from the whole machine and deletes every user\u0027s Chrome data.",
+                                 "steps":  [
+                                               "Opens a remote PowerShell (WinRM) connection to the target computer",
+                                               "Force-closes all running Chrome processes",
+                                               "Finds machine-wide Google Chrome in the registry and runs its silent force-uninstaller",
+                                               "For every user profile, runs the per-user Chrome uninstaller",
+                                               "Permanently deletes each user\u0027s entire Chrome data folder (AppData\\Local\\Google\\Chrome) including bookmarks, saved passwords, history, and extensions",
+                                               "Reports how many Chrome components were removed"
+                                           ],
+                                 "impact":  "destructive",
+                                 "warning":  "Uninstalls Chrome for the entire machine and permanently deletes EVERY user\u0027s Chrome data (bookmarks, saved passwords, history). This is not recoverable."
+                             },
+    "maint.clear-teams-cache":  {
+                                    "summary":  "Force-closes Microsoft Teams and deletes its cache folders to fix login or sync problems.",
+                                    "steps":  [
+                                                  "Opens a remote PowerShell (WinRM) connection to the target computer",
+                                                  "Force-closes classic Teams and new Teams (ms-teams) processes",
+                                                  "Resolves the target user (or the currently logged-in user) to a SID and profile path",
+                                                  "Deletes the contents of the Teams cache folders (Roaming\\Microsoft\\Teams, Local\\Microsoft\\Teams, and the new Teams Store app LocalCache)",
+                                                  "Reports how many cache folders were cleared versus skipped because they were in use"
+                                              ],
+                                    "impact":  "disruptive",
+                                    "warning":  "Force-closes Teams and deletes its cached data; the user may have to sign in again and any unsaved Teams state is lost."
+                                },
+    "maint.dell-command-install":  {
+                                       "summary":  "Silently installs the Dell Command | Update application on the machine.",
+                                       "steps":  [
+                                                     "Opens a remote PowerShell (WinRM) connection to the target computer",
+                                                     "Verifies the DCU installer exists at the source path (default a fileserver share) and errors if it is missing",
+                                                     "Copies the installer to the target\u0027s TEMP folder",
+                                                     "Runs the installer silently (/S) and waits for it to finish",
+                                                     "Checks the registry to confirm Dell Command | Update is installed and reports its version"
+                                                 ],
+                                       "impact":  "reversible",
+                                       "warning":  "Installs new software system-wide without prompting; can be removed later via normal uninstall."
+                                   },
+    "maint.dell-drivers-update":  {
+                                      "summary":  "Uses the Dell Command | Update CLI to scan for and install driver, firmware, and BIOS updates.",
+                                      "steps":  [
+                                                    "Opens a remote PowerShell (WinRM) connection to the target computer",
+                                                    "Locates the Dell Command | Update CLI (dcu-cli.exe) and errors if DCU is not installed",
+                                                    "Scans for available updates and writes a report to TEMP",
+                                                    "Downloads and installs the applicable updates for the chosen category (default All includes drivers, firmware, and BIOS), with automatic reboot disabled",
+                                                    "Reports the exit code and whether a reboot is required to finish"
+                                                ],
+                                      "impact":  "disruptive",
+                                      "warning":  "Installs driver/firmware and (for category All) BIOS updates; a reboot will be required afterward, and a BIOS/firmware flash is not easily undone. Do not interrupt power during the run."
+                                  },
+    "maint.disk-cleanup-advanced":  {
+                                        "summary":  "Frees disk space by running Disk Cleanup on safe handlers, clearing temp folders, and running Windows component cleanup.",
+                                        "steps":  [
+                                                      "Opens a remote PowerShell (WinRM) connection to the target computer",
+                                                      "Configures Disk Cleanup to run only safe handlers and explicitly disables the ones that delete user data (Downloads, Recycle Bin, Windows.old/Previous Installations, BranchCache)",
+                                                      "Runs cleanmgr on those safe handlers",
+                                                      "Permanently deletes the contents of Windows\\Temp, the user\u0027s LocalAppData\\Temp, and Windows\\Prefetch",
+                                                      "Runs DISM component cleanup with /resetbase on WinSxS, permanently removing superseded update files",
+                                                      "Reports the remaining free space on C:"
+                                                  ],
+                                        "impact":  "destructive",
+                                        "warning":  "Permanently deletes temp files and runs DISM /resetbase, which removes the ability to uninstall previously installed Windows updates. User-data locations (Downloads, Recycle Bin, Windows.old) are deliberately left untouched."
+                                    },
+    "maint.enable-psremoting":  {
+                                    "summary":  "Turns on PowerShell remoting (WinRM) on the target so future remote actions can connect.",
+                                    "steps":  [
+                                                  "Determines whether the target is the local machine or a remote computer",
+                                                  "Uses WMI (Win32_Process.Create) to launch PowerShell that runs Enable-PSRemoting -Force -SkipNetworkProfileCheck on the target",
+                                                  "That command starts and auto-enables the WinRM service, creates its listener, and adds a Windows Firewall exception for remote management",
+                                                  "Waits up to about 60 seconds for the bootstrap process to finish",
+                                                  "Verifies remoting is reachable with Test-WSMan (retrying a few times) and reports whether it succeeded"
+                                              ],
+                                    "impact":  "reversible",
+                                    "warning":  "Opens the machine to remote PowerShell management by enabling the WinRM service and adding a firewall exception; this is a security-relevant configuration change."
+                                }
+}

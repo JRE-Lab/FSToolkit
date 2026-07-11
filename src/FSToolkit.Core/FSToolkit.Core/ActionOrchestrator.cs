@@ -63,7 +63,14 @@ public sealed class ActionOrchestrator
 			result = ActionResult.Failure(FriendlyError(ex.Message, request2.TargetComputer ?? ""), DateTimeOffset.UtcNow - started, ex);
 			_logger.LogError(ex, "Action {ActionId} threw unexpectedly against {Target} invocation={InvocationId}", action.Id, ctx.TargetComputer, invocationId);
 		}
-		if (result.Status == ActionResultStatus.Success)
+		if (result.Status == ActionResultStatus.Failure)
+			{
+				// Most actions RETURN a Failure result rather than throwing, so the catch above (which
+				// already translates errors) never runs for them. Translate the failure summary here too
+				// so the actionable WinRM / run-as-admin / module guidance reaches the operator.
+				result = ActionResult.Failure(FriendlyError(result.Summary, request2.TargetComputer ?? ""), result.Duration, result.Error);
+			}
+			if (result.Status == ActionResultStatus.Success)
 		{
 			_logger.LogInformation("Action {ActionId} completed Status={Status} duration={DurationMs}ms target={Target} invocation={InvocationId}", action.Id, result.Status, (long)result.Duration.TotalMilliseconds, ctx.TargetComputer, invocationId);
 		}

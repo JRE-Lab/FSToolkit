@@ -12,6 +12,22 @@ param(
 )
 $ErrorActionPreference = 'Stop'
 
+# Local-target guard. The framework's loopback shim runs Invoke-Command in-process whenever
+# -ComputerName resolves to THIS machine (empty / '.' / 'localhost' / '127.0.0.1' / this
+# hostname). For Enable/Disable that means uwfmgr toggle + `shutdown.exe /r /t 0` would run on
+# the operator's own box (the machine hosting FSToolkit), not a remote thin client — an
+# unintended self-reboot. Refuse the destructive modes on a local target; the technician must
+# target the remote thin client by hostname. Gpupdate is non-destructive and is allowed locally.
+$isLocalTarget = [string]::IsNullOrWhiteSpace($ComputerName) -or
+    $ComputerName -eq '.' -or
+    $ComputerName -ieq 'localhost' -or
+    $ComputerName -eq '127.0.0.1' -or
+    (($ComputerName -split '\.')[0] -ieq $env:COMPUTERNAME)
+
+if ($isLocalTarget -and ($Mode -eq 'Enable' -or $Mode -eq 'Disable')) {
+    throw "Mode '$Mode' toggles the Unified Write Filter and then reboots the target. The target resolved to the LOCAL machine ('$ComputerName'), so this would reboot the computer running FSToolkit instead of a remote thin client. Re-run against the remote thin client by hostname. (Gpupdate mode is safe to run against the local machine.)"
+}
+
 Invoke-Command -ComputerName $ComputerName -ArgumentList $Mode -ScriptBlock {
     param($mode)
     switch ($mode) {

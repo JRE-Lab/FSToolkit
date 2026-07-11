@@ -33,7 +33,15 @@ Invoke-Command -ComputerName $ComputerName -ArgumentList $ProductName -ScriptBlo
             # Best-effort silent — many installers accept /S or /silent or /quiet
             & cmd /c "$cmd /S" | Out-Null
         }
-        if ($LASTEXITCODE -eq 0 -or $LASTEXITCODE -eq 3010) { $removed++ }
+        $exit = $LASTEXITCODE
+        # Verify actual removal instead of trusting the uninstaller's exit code alone.
+        # Arbitrary non-MSI EXE uninstallers can exit 0 without removing anything (e.g. they
+        # ignore /S or cannot show their UI in the non-interactive WinRM session-0 context),
+        # which would otherwise overstate the Removed count. Re-query the uninstall hive: the
+        # product's own registry key is removed when it is genuinely uninstalled. Treat 3010
+        # (success, reboot required) as removed even though the key may clear on reboot.
+        $stillPresent = Test-Path -LiteralPath $p.PSPath
+        if (-not $stillPresent -or $exit -eq 3010) { $removed++ }
     }
 
     [pscustomobject]@{ ComputerName = $env:COMPUTERNAME; Pattern = $pattern; Matched = $matched.Count; Removed = $removed }

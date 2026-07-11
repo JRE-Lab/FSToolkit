@@ -15,17 +15,31 @@ param(
 
 $ErrorActionPreference = 'Stop'
 
-$rel = $SubPath.TrimStart('\','/')
-$unc = if ($rel) { "\\$ComputerName\c`$\$rel" } else { "\\$ComputerName\c`$" }
+# Loopback safety: the orchestrator's NormalizeTarget collapses every local-machine identifier
+# ('.', 'localhost', '127.0.0.1', '::1', short hostname, FQDN, own IPs) to the literal '.', so a
+# local target arrives here as '.'. Building "\\.\c$" yields a Win32 device-namespace path (not an
+# SMB admin share); Test-Path returns $false and the action fails 100% of the time locally. For a
+# local target, resolve to the local filesystem path (C:\) instead of the \\<host>\c$ share.
+$localNames = @('.', 'localhost', '127.0.0.1', '::1', $env:COMPUTERNAME)
+try { $localNames += [System.Net.Dns]::GetHostName() } catch { }
+$isLocal = $localNames -contains $ComputerName
 
-if (-not (Test-Path -LiteralPath $unc)) {
-    throw "Admin share path not found: $unc"
+$rel = $SubPath.TrimStart('\','/')
+
+if ($isLocal) {
+    $path = if ($rel) { Join-Path 'C:\' $rel } else { 'C:\' }
+} else {
+    $path = if ($rel) { "\\$ComputerName\c`$\$rel" } else { "\\$ComputerName\c`$" }
+}
+
+if (-not (Test-Path -LiteralPath $path)) {
+    throw "Path not found: $path"
 }
 
 $items = if ($Recurse) {
-    Get-ChildItem -LiteralPath $unc -Recurse -Force -ErrorAction SilentlyContinue
+    Get-ChildItem -LiteralPath $path -Recurse -Force -ErrorAction SilentlyContinue
 } else {
-    Get-ChildItem -LiteralPath $unc -Force -ErrorAction SilentlyContinue
+    Get-ChildItem -LiteralPath $path -Force -ErrorAction SilentlyContinue
 }
 
 $items | Select-Object -First $MaxRows @{n='ComputerName';e={$ComputerName}},

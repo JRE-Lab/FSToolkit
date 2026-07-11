@@ -136,13 +136,15 @@ public class FleetViewModel : ObservableObject
 			return;
 		}
 		IsRunning = true;
-		SemaphoreSlim sem = new SemaphoreSlim(6);
+		using SemaphoreSlim sem = new SemaphoreSlim(6);
 		string fleetSessionId = Guid.NewGuid().ToString("n");
 		await Task.WhenAll(((IEnumerable<FleetTarget>)Targets).Select((Func<FleetTarget, Task>)async delegate(FleetTarget target)
 		{
-			await sem.WaitAsync(ct);
+			bool acquired = false;
 			try
 			{
+				await sem.WaitAsync(ct);
+				acquired = true;
 				target.Status = FleetStatus.Running;
 				Progress<ActionOutput> progress = new Progress<ActionOutput>(delegate(ActionOutput o)
 				{
@@ -172,7 +174,7 @@ public class FleetViewModel : ObservableObject
 			}
 			finally
 			{
-				sem.Release();
+				if (acquired) { sem.Release(); }
 			}
 		}));
 		IsRunning = false;

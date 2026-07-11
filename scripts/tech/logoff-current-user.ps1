@@ -9,13 +9,20 @@ param(
 
 $ErrorActionPreference = 'Stop'
 
-# Find the active session ID
+# Find the active session ID. quser exits non-zero with "No User exists" when nobody is signed in —
+# that is a normal, empty state (nothing to log off), not a failure, so report it gracefully.
 $raw = & quser.exe /server:$ComputerName 2>&1
-if ($LASTEXITCODE -ne 0) { throw "quser failed on $ComputerName" }
+if ($LASTEXITCODE -ne 0) {
+    if ("$raw" -match 'No User exists') {
+        [pscustomobject]@{ ComputerName = $ComputerName; SessionId = $null; LoggedOff = $false; Note = 'No user is currently signed in; nothing to log off.' }
+        return
+    }
+    throw "quser failed on ${ComputerName}: $($raw -join ' ')"
+}
 
 $activeLine = $raw | Select-String -Pattern '\sActive\s' | Select-Object -First 1
 if (-not $activeLine) {
-    Write-Warning "No Active session found on $ComputerName"
+    [pscustomobject]@{ ComputerName = $ComputerName; SessionId = $null; LoggedOff = $false; Note = 'No Active session found; nothing to log off.' }
     return
 }
 

@@ -19,7 +19,7 @@ Invoke-Command -ComputerName $ComputerName -ScriptBlock {
         $cmd = $p.UninstallString -replace '/I','/X' -replace ' /i',' /x'
         Write-Information "Uninstalling $($p.DisplayName)..." -InformationAction Continue
         & cmd /c "$cmd /qn /norestart" | Out-Null
-        $removed++
+        if ($LASTEXITCODE -eq 0 -or $LASTEXITCODE -eq 3010) { $removed++ }
     }
 
     # Per-user (classic) install
@@ -28,8 +28,9 @@ Invoke-Command -ComputerName $ComputerName -ScriptBlock {
         if (Test-Path $updater) {
             Write-Information "Per-user uninstall for $($_.Name)..." -InformationAction Continue
             & $updater --uninstall -s | Out-Null
+            $updaterExit = $LASTEXITCODE
             Remove-Item -Path (Join-Path $_.FullName 'AppData\Local\Microsoft\Teams') -Recurse -Force -ErrorAction SilentlyContinue
-            $removed++
+            if ($updaterExit -eq 0) { $removed++ }
         }
     }
 

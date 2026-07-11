@@ -26,7 +26,7 @@
               <DropShadowEffect Color="#00E5C7" BlurRadius="12" ShadowDepth="0" Opacity="0.5" />
             </TextBlock.Effect>
           </TextBlock>
-          <TextBlock Text="v10.6.5" FontSize="11" Foreground="{StaticResource Accent}" VerticalAlignment="Bottom" Margin="6,0,0,2" />
+          <TextBlock Text="v10.6.6" FontSize="11" Foreground="{StaticResource Accent}" VerticalAlignment="Bottom" Margin="6,0,0,2" />
           <TextBlock Text="by James Elliott" FontSize="11" FontStyle="Italic" Foreground="{StaticResource TextTertiary}" VerticalAlignment="Bottom" Margin="8,0,0,2" />
         </StackPanel>
         <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
@@ -36,7 +36,7 @@
           </StackPanel>
           <StackPanel Margin="12,0,0,0">
             <TextBlock Text="User" Foreground="{StaticResource TextTertiary}" FontSize="{StaticResource FontSizeSmall}" />
-            <TextBox FontFamily="{StaticResource FontMono}" Width="160" Margin="0,2,0,0" Text="{Binding TargetUser, UpdateSourceTrigger=PropertyChanged}" />
+            <TextBox FontFamily="{StaticResource FontMono}" Width="160" Margin="0,2,0,0" BorderBrush="{StaticResource BorderStrong}" Text="{Binding TargetUser, UpdateSourceTrigger=PropertyChanged}" />
           </StackPanel>
           <StackPanel Margin="14,0,0,0" VerticalAlignment="Bottom">
             <TextBlock Text="Preflight" Foreground="{StaticResource TextTertiary}" FontSize="{StaticResource FontSizeSmall}" />
@@ -134,10 +134,18 @@
             </ItemsControl.ItemContainerStyle>
             <ItemsControl.ItemTemplate>
               <DataTemplate>
-                <StackPanel Orientation="Horizontal">
-                  <ui:SymbolIcon FontSize="16" Foreground="{StaticResource TextSecondary}" Margin="0,0,10,0" VerticalAlignment="Center" Symbol="{Binding IconSymbol, Converter={StaticResource StringToSymbol}}" />
-                  <TextBlock FontSize="13" Foreground="{StaticResource TextPrimary}" VerticalAlignment="Center" Text="{Binding Name}" />
-                </StackPanel>
+                <Grid>
+                  <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                  </Grid.ColumnDefinitions>
+                  <ui:SymbolIcon Grid.Column="0" FontSize="16" Foreground="{StaticResource TextSecondary}" Margin="0,0,10,0" VerticalAlignment="Center" Symbol="{Binding IconSymbol, Converter={StaticResource StringToSymbol}}" />
+                  <TextBlock Grid.Column="1" FontSize="13" Foreground="{StaticResource TextPrimary}" VerticalAlignment="Center" Text="{Binding Name}" />
+                  <Border Grid.Column="2" Background="{StaticResource BgElevated}" BorderBrush="{StaticResource Border}" BorderThickness="1" CornerRadius="9" Padding="7,0" MinWidth="22" VerticalAlignment="Center" Visibility="{Binding HasCount, Converter={StaticResource BoolToVis}}">
+                    <TextBlock FontSize="10" Foreground="{StaticResource TextTertiary}" HorizontalAlignment="Center" Text="{Binding Count}" />
+                  </Border>
+                </Grid>
               </DataTemplate>
             </ItemsControl.ItemTemplate>
           </ListBox>
@@ -145,9 +153,10 @@
       </Border>
       <Border Grid.Column="1" BorderBrush="{StaticResource Border}" BorderThickness="0,0,1,0">
         <DockPanel>
-          <ListBox Padding="6" ItemsSource="{Binding VisibleActions}" SelectedItem="{Binding SelectedAction}">
+          <ListBox x:Name="ActionListBox" Padding="6" ItemsSource="{Binding VisibleActions}" SelectedItem="{Binding SelectedAction}" SelectionChanged="OnActionSelectionChanged">
             <ItemsControl.ItemContainerStyle>
               <Style TargetType="{x:Type ListBoxItem}">
+                <EventSetter Event="MouseEnter" Handler="OnActionItemHover" />
                 <Setter Property="Padding" Value="8,6" />
                 <Setter Property="Margin" Value="0,1" />
                 <Setter Property="Background" Value="#00FFFFFF" />
@@ -263,9 +272,46 @@
           </Grid>
         </DockPanel>
         <DockPanel Grid.Row="1" Margin="16,0,16,8">
-          <TextBlock DockPanel.Dock="Top" Text="Action notes" FontSize="11" FontWeight="Medium" Foreground="{StaticResource TextTertiary}" Margin="0,0,0,6" />
+          <Grid DockPanel.Dock="Top" Margin="0,0,0,6">
+            <Grid.ColumnDefinitions>
+              <ColumnDefinition Width="Auto" />
+              <ColumnDefinition Width="*" />
+              <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+            <TextBlock Grid.Column="0" Text="What this action does" FontSize="11" FontWeight="Medium" Foreground="{StaticResource TextTertiary}" VerticalAlignment="Center" />
+            <TextBlock Grid.Column="1" x:Name="ActionDetailName" Margin="10,0,0,0" FontSize="12" FontWeight="SemiBold" Foreground="{StaticResource Accent}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+            <Border Grid.Column="2" x:Name="ActionDetailImpactBadge" CornerRadius="9" Padding="8,1" BorderThickness="1" VerticalAlignment="Center" Visibility="Collapsed">
+              <TextBlock x:Name="ActionDetailImpact" FontSize="9.5" FontWeight="SemiBold" />
+            </Border>
+          </Grid>
           <Border Style="{StaticResource Card}" Padding="12">
-            <TextBlock Foreground="{StaticResource TextSecondary}" FontSize="12" TextWrapping="Wrap" MaxHeight="90" FontFamily="Consolas" Text="{Binding SelectedActionHelp}" />
+            <ScrollViewer MaxHeight="168" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+              <StackPanel>
+                <!-- Warning pinned to the top so a destructive caution is always visible without scrolling -->
+                <Border x:Name="ActionDetailWarnBox" Background="#3A2A00" BorderBrush="{StaticResource Warning}" BorderThickness="1" CornerRadius="4" Padding="8,5" Margin="0,0,0,8" Visibility="Collapsed">
+                  <StackPanel Orientation="Horizontal">
+                    <TextBlock Text="⚠" Foreground="{StaticResource Warning}" FontSize="12" Margin="0,0,6,0" VerticalAlignment="Top" />
+                    <TextBlock x:Name="ActionDetailWarning" Foreground="{StaticResource Warning}" FontSize="11" TextWrapping="Wrap" />
+                  </StackPanel>
+                </Border>
+                <TextBlock x:Name="ActionDetailSummary" Foreground="{StaticResource TextSecondary}" FontSize="12" TextWrapping="Wrap" Margin="0,0,0,7"
+                           Text="Hover over an action on the left to see, step by step, exactly what it will do before you run it." />
+                <ItemsControl x:Name="ActionDetailSteps">
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate>
+                      <Grid Margin="0,1,0,1">
+                        <Grid.ColumnDefinitions>
+                          <ColumnDefinition Width="Auto" />
+                          <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Grid.Column="0" Text="▸" Foreground="{StaticResource Accent}" Margin="0,0,7,0" FontSize="11" />
+                        <TextBlock Grid.Column="1" Text="{Binding}" Foreground="{StaticResource TextPrimary}" FontSize="12" TextWrapping="Wrap" />
+                      </Grid>
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+              </StackPanel>
+            </ScrollViewer>
           </Border>
         </DockPanel>
         <DockPanel Grid.Row="2" Margin="16,0,16,8">
@@ -457,6 +503,40 @@
             </ListBox>
           </Border>
         </DockPanel>
+        <!-- Embedded graph view: an overlay panel over the right pane (toggled by the Graph view button). -->
+        <Border Grid.Row="0" Grid.RowSpan="6" x:Name="EmbeddedGraphPanel" Visibility="Collapsed"
+                Background="{StaticResource Bg}" Margin="16,14,16,14" BorderBrush="{StaticResource BorderStrong}" BorderThickness="1" CornerRadius="6">
+          <Grid>
+            <Grid.RowDefinitions>
+              <RowDefinition Height="Auto" />
+              <RowDefinition Height="*" />
+              <RowDefinition Height="Auto" />
+            </Grid.RowDefinitions>
+            <Grid Grid.Row="0" Margin="12,10">
+              <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="Auto" />
+              </Grid.ColumnDefinitions>
+              <TextBlock Grid.Column="0" Text="⛗ Graph view" FontSize="14" FontWeight="SemiBold" Foreground="{StaticResource Accent}" VerticalAlignment="Center" />
+              <TextBlock Grid.Column="1" x:Name="EmbeddedGraphTarget" Margin="12,0,0,0" FontSize="12" Foreground="{StaticResource TextSecondary}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+              <Button Grid.Column="2" Content="Expand all" Padding="10,3" Margin="0,0,6,0" Click="OnEmbeddedGraphToggleAll" ToolTip="Expand or collapse every category at once" />
+              <Button Grid.Column="3" Content="Refresh" Padding="10,3" Margin="0,0,6,0" Click="OnEmbeddedGraphRefresh" />
+              <Button Grid.Column="4" Content="Full graph ↗" Padding="10,3" Margin="0,0,6,0" Click="OnEmbeddedGraphPopout" ToolTip="Open the full graph window (monitor, snapshot, subnet scan)" />
+              <Button Grid.Column="5" Content="✕" Padding="9,3" Click="OnEmbeddedGraphClose" />
+            </Grid>
+            <Border Grid.Row="1" Background="{StaticResource BgGradient}" ClipToBounds="True">
+              <Canvas x:Name="EmbeddedGraphCanvas" Background="Transparent" SizeChanged="OnEmbeddedGraphCanvasSizeChanged" />
+            </Border>
+            <Border Grid.Row="2" Background="{StaticResource BgElevated}" Padding="12,8" MinHeight="44">
+              <TextBlock x:Name="EmbeddedGraphDetails" Foreground="{StaticResource TextSecondary}" FontSize="12" TextWrapping="Wrap"
+                         Text="Loading the target graph…  ·  click a node to see its details." />
+            </Border>
+          </Grid>
+        </Border>
       </Grid>
     </Grid>
     <Border Grid.Row="4" Background="{StaticResource BgElevated}" BorderBrush="{StaticResource Border}" BorderThickness="0,1,0,0" Padding="14,6">

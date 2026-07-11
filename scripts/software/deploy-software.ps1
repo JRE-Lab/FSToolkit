@@ -56,9 +56,24 @@ if ($ext -eq '.exe' -and [string]::IsNullOrWhiteSpace($SilentArgs)) {
 
 Write-Information "Deploying $($installer.Name) to $ComputerName" -InformationAction Continue
 
-# ── 2. Stage installer to target C$ ───────────────────────────────────
-$stagingRel = $StagingDir.Substring(2).TrimStart('\')      # strip "C:"
-$uncDir = "\\$ComputerName\c`$\$stagingRel"
+# ── 2. Stage installer to target admin share ──────────────────────────
+# Loopback normalization: the framework passes '.' (and other local aliases) for the
+# local machine. Building "\\.\C$\..." resolves to the Windows device namespace, not the
+# admin share, so Copy-Item throws DirectoryNotFoundException. For a local target, stage
+# straight to the plain local path instead of an admin-share UNC.
+$isLocalTarget = [string]::IsNullOrWhiteSpace($ComputerName) -or
+    $ComputerName -eq '.' -or
+    $ComputerName -eq 'localhost' -or
+    $ComputerName -eq '127.0.0.1' -or
+    $ComputerName -eq $env:COMPUTERNAME
+
+if ($isLocalTarget) {
+    $uncDir = $StagingDir
+} else {
+    $stagingDrive = $StagingDir.Substring(0, 1)                # drive letter of StagingDir
+    $stagingRel = $StagingDir.Substring(2).TrimStart('\')      # strip "<drive>:"
+    $uncDir = "\\$ComputerName\$stagingDrive`$\$stagingRel"
+}
 $uncFile = Join-Path $uncDir $installer.Name
 
 if (-not (Test-Path -LiteralPath $uncDir)) {

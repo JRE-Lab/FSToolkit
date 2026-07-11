@@ -16,9 +16,10 @@ public sealed class InstallPrinterAction : ScriptAction
 
 	protected override string ScriptRelativePath => "printer/install-printer.ps1";
 
-	public override IReadOnlyList<ActionParameter> Parameters => new ActionParameter[2]
+	public override IReadOnlyList<ActionParameter> Parameters => new ActionParameter[3]
 	{
-		new ActionParameter("PrinterPath", "Printer path", ActionParameterKind.Text, Required: true, null, "Network: \\\\printserver\\printername  |  Local: name of installed printer"),
-		new ActionParameter("PortName", "Port (local only)", ActionParameterKind.Text, Required: false, "USB001", "Ignored for \\\\server\\queue paths.")
+		new ActionParameter("PrinterPath", "Printer path / queue name", ActionParameterKind.Text, Required: true, null, "Network: \\\\printserver\\printername  |  Local: the friendly name for the print queue (NOT the driver name)."),
+		new ActionParameter("DriverName", "Driver name (local only)", ActionParameterKind.Text, Required: false, null, "Local printers only: the EXACT driver-store name, e.g. 'HP LaserJet MFP M428f-M429f PCL-6'. Ignored for \\\\server\\queue paths."),
+		new ActionParameter("PortName", "Port (local only)", ActionParameterKind.Text, Required: false, "USB001", "Local printers only: an existing port. USB/LPT/DOT4 ports are created by Windows when the device is attached. Ignored for \\\\server\\queue paths.")
 	};
 }

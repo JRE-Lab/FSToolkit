@@ -6,7 +6,7 @@ public sealed class StartTaskManagerAction : ScriptAction
 
 	public override string DisplayName => "Start Task Manager (remote)";
 
-	public override string Description => "Launches taskmgr on the remote workstation session via psexec-equivalent (quser + process start).";
+	public override string Description => "Launches taskmgr in the target's interactive session using a one-shot scheduled task (registered with an INTERACTIVE principal, started, then removed).";
 
 	public override string Category => "System & Network";
 

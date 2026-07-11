@@ -13,14 +13,37 @@ param(
 
 $ErrorActionPreference = 'Stop'
 
-# Try new Windows LAPS first, fall back to legacy Microsoft LAPS
+# Loopback normalization: the framework collapses every local-machine alias to '.', which
+# is not a resolvable AD computer identity. LAPS is queried from AD by the machine's real
+# name, so map any local alias to the actual computer name before querying.
+$identity = $ComputerName
+if ([string]::IsNullOrWhiteSpace($ComputerName) -or
+    $ComputerName -eq '.' -or
+    $ComputerName -eq 'localhost' -or
+    $ComputerName -eq '127.0.0.1' -or
+    $ComputerName -eq $env:COMPUTERNAME) {
+    $identity = $env:COMPUTERNAME
+}
+
+# Prefer new Windows LAPS; only fall back to legacy Microsoft LAPS when the Windows LAPS
+# MODULE itself is absent. A query failure once the module is loaded (missing delegation,
+# no stored password, mistyped name) is a real error and must surface as-is, not be masked
+# by an unconditional 'AdmPwd.PS module not found' from the legacy fallback.
 $result = $null
+$windowsLapsAvailable = $false
 try {
     Import-Module LAPS -ErrorAction Stop
+    $windowsLapsAvailable = $true
     Write-Verbose 'Using Windows LAPS (native)'
-    $laps = Get-LapsADPassword -Identity $ComputerName -AsPlainText -ErrorAction Stop
+}
+catch {
+    Write-Verbose "Windows LAPS module not available ($($_.Exception.Message)), falling back to legacy AdmPwd..."
+}
+
+if ($windowsLapsAvailable) {
+    $laps = Get-LapsADPassword -Identity $identity -AsPlainText -ErrorAction Stop
     $result = [pscustomobject]@{
-        ComputerName = $ComputerName
+        ComputerName = $identity
         Account      = $laps.Account
         Password     = $laps.Password
         PasswordUpdateTime = $laps.PasswordUpdateTime
@@ -28,12 +51,11 @@ try {
         Source       = 'Windows LAPS'
     }
 }
-catch {
-    Write-Verbose "Windows LAPS not available ($($_.Exception.Message)), trying legacy AdmPwd..."
+else {
     Import-Module AdmPwd.PS -ErrorAction Stop
-    $legacy = Get-AdmPwdPassword -ComputerName $ComputerName -ErrorAction Stop
+    $legacy = Get-AdmPwdPassword -ComputerName $identity -ErrorAction Stop
     $result = [pscustomobject]@{
-        ComputerName = $ComputerName
+        ComputerName = $identity
         Account      = 'Administrator'
         Password     = $legacy.Password
         PasswordUpdateTime  = $null

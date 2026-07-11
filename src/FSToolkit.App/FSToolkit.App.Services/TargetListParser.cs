@@ -7,7 +7,9 @@ namespace FSToolkit.App.Services;
 
 public static class TargetListParser
 {
-	private static readonly Regex ValidName = new Regex("^[A-Za-z0-9][A-Za-z0-9\\-\\.]{0,63}$", RegexOptions.Compiled);
+	// Up to 253 chars total (max DNS name length); the char class already restricts to host/FQDN
+	// characters. Was {0,63}, which wrongly rejected valid FQDNs longer than 64 characters.
+	private static readonly Regex ValidName = new Regex("^[A-Za-z0-9][A-Za-z0-9\\-\\.]{0,252}$", RegexOptions.Compiled);
 
 	public static ParseResult Parse(string input)
 	{

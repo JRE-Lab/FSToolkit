@@ -112,7 +112,7 @@ on networks they are employed/contracted to administer.
 ## Documentation
 
 - [`SCRIPT-REFERENCE.md`](SCRIPT-REFERENCE.md) — all 95 actions, by category, with descriptions.
-- [`CHANGELOG.md`](CHANGELOG.md) — version history (current: v10.6.5).
+- [`CHANGELOG.md`](CHANGELOG.md) — version history (current: v10.6.6).
 - [`RECOVERY-NOTES.md`](RECOVERY-NOTES.md) — how the source was recovered and how to build/deploy.
 - [`CONTRIBUTING.md`](CONTRIBUTING.md) — how to add an action and the verify‑before‑ship workflow.
 

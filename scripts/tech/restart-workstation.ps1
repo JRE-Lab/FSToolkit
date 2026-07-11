@@ -15,17 +15,28 @@ $ErrorActionPreference = 'Stop'
 
 $msg = "This computer will restart in $DelaySeconds seconds for maintenance. Please save your work."
 
+# Determine whether the target is the local machine. The loopback shim does not
+# cover shutdown.exe's /m argument, so for a local target we must run a local
+# restart (no '/m \\target') to avoid building an invalid '\\.' target.
+$isLocal = [string]::IsNullOrWhiteSpace($ComputerName) -or
+           $ComputerName -in @('.', 'localhost', '127.0.0.1', $env:COMPUTERNAME)
+
 Write-Information "Scheduling restart of $ComputerName in $DelaySeconds seconds..."
-& shutdown.exe /r /m "\\$ComputerName" /t $DelaySeconds /c $msg /f
+if ($isLocal) {
+    & shutdown.exe /r /t $DelaySeconds /c $msg /f
+} else {
+    & shutdown.exe /r /m "\\$ComputerName" /t $DelaySeconds /c $msg /f
+}
 if ($LASTEXITCODE -ne 0) {
     throw "shutdown.exe returned $LASTEXITCODE"
 }
 
-Write-Information "Restart scheduled. To abort: shutdown /a /m \\$ComputerName"
+$abortCommand = if ($isLocal) { "shutdown /a" } else { "shutdown /a /m \\$ComputerName" }
+Write-Information "Restart scheduled. To abort: $abortCommand"
 
 [pscustomobject]@{
     ComputerName    = $ComputerName
     RestartScheduled = $true
     DelaySeconds    = $DelaySeconds
-    AbortCommand    = "shutdown /a /m \\$ComputerName"
+    AbortCommand    = $abortCommand
 }

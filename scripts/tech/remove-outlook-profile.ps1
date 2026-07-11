@@ -9,14 +9,34 @@ if (-not $UserName) { throw 'UserName parameter is required for this action.' }
 Invoke-Command -ComputerName $ComputerName -ArgumentList $UserName -ScriptBlock {
     param($targetUser)
 
-    # Load the user's hive if they're not logged on
+    # Resolve the user's SID (throws a clear .NET error if the account cannot be resolved).
     $sid = (New-Object System.Security.Principal.NTAccount($targetUser)).Translate([System.Security.Principal.SecurityIdentifier]).Value
-    $profilePath = (Get-ItemProperty -Path "HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\ProfileList\$sid").ProfileImagePath
+
+    # Find the user's local profile. If they have never logged on to this machine there is no
+    # ProfileList entry -- that is a clean "nothing to clear" result, not an error. (Note: the
+    # parent scope's $ErrorActionPreference='Stop' does not propagate into this remote runspace,
+    # so we must guard the lookup explicitly instead of relying on a terminating error.)
+    $profileKey = "HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\ProfileList\$sid"
+    $profilePath = $null
+    if (Test-Path $profileKey) {
+        $profilePath = (Get-ItemProperty -Path $profileKey -ErrorAction SilentlyContinue).ProfileImagePath
+    }
+    if (-not $profilePath) {
+        return [pscustomobject]@{ ComputerName = $env:COMPUTERNAME; User = $targetUser; ProfilesCleared = 0; Note = 'No local profile for this user on the target machine' }
+    }
+
     $hiveFile = Join-Path $profilePath 'NTUSER.DAT'
 
     $hiveLoaded = $false
     if (-not (Test-Path "Registry::HKEY_USERS\$sid")) {
-        & reg.exe load "HKU\$sid" $hiveFile | Out-Null
+        # User is not logged on and their hive file is missing -> nothing to load, nothing to clear.
+        if (-not (Test-Path $hiveFile)) {
+            return [pscustomobject]@{ ComputerName = $env:COMPUTERNAME; User = $targetUser; ProfilesCleared = 0; Note = "User profile hive not found at '$hiveFile'" }
+        }
+        $loadOutput = & reg.exe load "HKU\$sid" $hiveFile 2>&1
+        if ($LASTEXITCODE -ne 0) {
+            throw "Failed to load registry hive '$hiveFile' for user '$targetUser' (reg.exe exit code $LASTEXITCODE): $loadOutput"
+        }
         $hiveLoaded = $true
     }
 
@@ -40,5 +60,5 @@ Invoke-Command -ComputerName $ComputerName -ArgumentList $UserName -ScriptBlock 
         & reg.exe unload "HKU\$sid" | Out-Null
     }
 
-    [pscustomobject]@{ ComputerName = $env:COMPUTERNAME; User = $targetUser; ProfilesCleared = $cleared }
+    [pscustomobject]@{ ComputerName = $env:COMPUTERNAME; User = $targetUser; ProfilesCleared = $cleared; Note = '' }
 } -ErrorAction Stop

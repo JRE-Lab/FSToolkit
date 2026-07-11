@@ -855,6 +855,14 @@ public partial class GraphWindow : Window
             }
             menu.Items.Add(catItem);
         }
+        // Anchor the menu to the button that opened it (Placement=Bottom) so it stays on-screen.
+        // Without this it opened at the mouse point — and the details-panel button sits at the far
+        // right edge, which clipped the flyout (left of the category names was cut off).
+        if (sender is UIElement target)
+        {
+            menu.PlacementTarget = target;
+            menu.Placement = System.Windows.Controls.Primitives.PlacementMode.Bottom;
+        }
         menu.IsOpen = true;
     }
 

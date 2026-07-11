@@ -16,20 +16,34 @@ Invoke-Command -ComputerName $ComputerName -ScriptBlock {
     $dpapiUserKeys = Join-Path $env:APPDATA 'Microsoft\Protect'
     # =============================================
 
+    # Stop Macess-related services first so they release any open handles on the
+    # config/crypto files. Otherwise a locked delete fails silently under
+    # -ErrorAction SilentlyContinue and (previously) was still counted as cleared.
+    $macessSvcs = Get-Service | Where-Object { $_.Name -like 'Macess*' }
+    foreach ($s in $macessSvcs) {
+        Write-Information "Stopping $($s.Name)..." -InformationAction Continue
+        Stop-Service -Name $s.Name -Force -ErrorAction SilentlyContinue
+    }
+
     $clearedFiles = 0
     foreach ($f in $macessConfigFiles) {
         if (Test-Path $f) {
             Write-Information "Clearing $f" -InformationAction Continue
             Remove-Item -Path $f -Force -ErrorAction SilentlyContinue
-            $clearedFiles++
+            # Count only files that were actually removed; verify with a post-check
+            # so a swallowed (locked / ACL-denied) delete is not reported as a fix.
+            if (-not (Test-Path $f)) {
+                $clearedFiles++
+            } else {
+                Write-Warning "Failed to clear $f (still present after delete)"
+            }
         }
     }
 
-    # Restart Macess-related services if present
-    $macessSvcs = Get-Service | Where-Object { $_.Name -like 'Macess*' }
+    # Restart (start) the Macess-related services we stopped
     foreach ($s in $macessSvcs) {
-        Write-Information "Restarting $($s.Name)..." -InformationAction Continue
-        Restart-Service -Name $s.Name -Force -ErrorAction SilentlyContinue
+        Write-Information "Starting $($s.Name)..." -InformationAction Continue
+        Start-Service -Name $s.Name -ErrorAction SilentlyContinue
     }
 
     [pscustomobject]@{

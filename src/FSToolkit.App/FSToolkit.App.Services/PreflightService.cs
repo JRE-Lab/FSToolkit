@@ -53,7 +53,7 @@ public sealed class PreflightService
     /// <summary>Re-read the host's network config (call after a network change).</summary>
     public static void RefreshDetectedSuffixes() => _detectedSuffixes = LoadDnsSuffixes();
 
-    // DNS on corporate networks can be slow on cold lookups (observed 2+ seconds at BSWH).
+    // DNS on corporate networks can be slow on cold lookups (observed 2+ seconds on a large corporate AD).
     // 1.5s was too aggressive and produced false "DNS: not found" on valid hosts.
     private static readonly TimeSpan DnsTimeout = TimeSpan.FromSeconds(3.0);
     private static readonly TimeSpan PingTimeout = TimeSpan.FromSeconds(2.0);

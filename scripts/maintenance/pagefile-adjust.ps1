@@ -11,27 +11,36 @@ Invoke-Command -ComputerName $ComputerName -ScriptBlock {
     # Switch off auto-managed
     if ($cs.AutomaticManagedPagefile) {
         $cs | Set-CimInstance -Property @{ AutomaticManagedPagefile = $false } -ErrorAction SilentlyContinue
+
+        # Verify it actually took; otherwise New-CimInstance later fails confusingly
+        $cs = Get-CimInstance -ClassName Win32_ComputerSystem
+        if ($cs.AutomaticManagedPagefile) {
+            throw 'Could not disable auto-managed pagefile; manual size not applied'
+        }
     }
 
-    # Remove existing
-    Get-CimInstance -ClassName Win32_PageFileSetting -ErrorAction SilentlyContinue |
-        Remove-CimInstance -ErrorAction SilentlyContinue
-
-    # Recreate with 1x min, 1.5x max (common practice)
+    # Compute 1x min, 1.5x max (common practice)
     $minMB = $ramMB
     $maxMB = [int]($ramMB * 1.5)
 
-    New-CimInstance -ClassName Win32_PageFileSetting -Property @{
-        Name = 'C:\pagefile.sys'
-        InitialSize = $minMB
-        MaximumSize = $maxMB
-    } -ErrorAction Stop | Out-Null
+    # Set the pagefile via the registry PagingFiles value (REG_MULTI_SZ), applied on next boot.
+    # New-CimInstance Win32_PageFileSetting fails with "Type mismatch for property InitialSize" (the
+    # class's Initial/MaximumSize are uint32 and the WMI provider won't reliably create the instance
+    # from PowerShell); the registry method is the standard, reliable approach and needs the
+    # auto-managed flag off (disabled above) to take effect.
+    $mm = 'HKLM:\SYSTEM\CurrentControlSet\Control\Session Manager\Memory Management'
+    Set-ItemProperty -Path $mm -Name 'PagingFiles' -Value @("C:\pagefile.sys $minMB $maxMB") -Type MultiString -ErrorAction Stop
+
+    # Verify the value landed.
+    $applied = (Get-ItemProperty -Path $mm -Name 'PagingFiles' -ErrorAction SilentlyContinue).PagingFiles
+    $ok = @($applied) -contains "C:\pagefile.sys $minMB $maxMB"
 
     [pscustomobject]@{
-        ComputerName = $env:COMPUTERNAME
-        RamMB = $ramMB
-        InitialSizeMB = $minMB
-        MaxSizeMB = $maxMB
+        ComputerName    = $env:COMPUTERNAME
+        RamMB           = $ramMB
+        InitialSizeMB   = $minMB
+        MaxSizeMB       = $maxMB
+        Applied         = $ok
         RestartRequired = $true
     }
 } -ErrorAction Stop

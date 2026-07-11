@@ -92,6 +92,68 @@ public partial class MainWindow : FluentWindow
 		}
 	}
 
+	// Hovering an action shows, step by step, exactly what it will do before the technician runs it.
+	private void OnActionItemHover(object sender, System.Windows.Input.MouseEventArgs e)
+	{
+		if (sender is FrameworkElement fe && fe.DataContext is IAction a)
+			ShowActionDetail(a);
+	}
+
+	private void OnActionSelectionChanged(object sender, SelectionChangedEventArgs e)
+	{
+		if (sender is ListBox lb && lb.SelectedItem is IAction a)
+			ShowActionDetail(a);
+	}
+
+	private void ShowActionDetail(IAction? action)
+	{
+		if (action == null || ActionDetailName == null)
+			return;
+		ActionDetailName.Text = action.DisplayName;
+		ActionStepInfo? info = ActionStepsService.TryGet(action.Id);
+		if (info != null)
+		{
+			ActionDetailSummary.Text = info.Summary;
+			ActionDetailSteps.ItemsSource = info.Steps;
+			ApplyImpactBadge(info.Impact);
+			if (!string.IsNullOrWhiteSpace(info.Warning))
+			{
+				ActionDetailWarning.Text = info.Warning;
+				ActionDetailWarnBox.Visibility = Visibility.Visible;
+			}
+			else
+			{
+				ActionDetailWarnBox.Visibility = Visibility.Collapsed;
+			}
+		}
+		else
+		{
+			ActionDetailSummary.Text = string.IsNullOrWhiteSpace(action.Description) ? "(no step description available)" : action.Description;
+			ActionDetailSteps.ItemsSource = null;
+			ActionDetailImpactBadge.Visibility = Visibility.Collapsed;
+			ActionDetailWarnBox.Visibility = Visibility.Collapsed;
+		}
+	}
+
+	private void ApplyImpactBadge(string? impact)
+	{
+		string key;
+		string label;
+		switch ((impact ?? "").ToLowerInvariant())
+		{
+			case "destructive": key = "Error"; label = "DESTRUCTIVE"; break;
+			case "disruptive": key = "Warning"; label = "DISRUPTIVE"; break;
+			case "reversible": key = "Accent"; label = "REVERSIBLE"; break;
+			case "read-only": key = "Success"; label = "READ-ONLY"; break;
+			default: ActionDetailImpactBadge.Visibility = Visibility.Collapsed; return;
+		}
+		var brush = (System.Windows.Media.Brush)FindResource(key);
+		ActionDetailImpact.Text = label;
+		ActionDetailImpact.Foreground = brush;
+		ActionDetailImpactBadge.BorderBrush = brush;
+		ActionDetailImpactBadge.Visibility = Visibility.Visible;
+	}
+
 	private void OnOpenFleet(object sender, RoutedEventArgs e)
 	{
 		IServiceProvider services = App.Services;
@@ -182,6 +244,8 @@ public partial class MainWindow : FluentWindow
 		((Window)adHocShellWindow).Show();
 	}
 
+	// The "Graph view" button now toggles an embedded graph panel over the right pane. The full
+	// standalone graph window (monitor / snapshot / subnet scan) is still available via "Full graph ↗".
 	private void OnOpenGraph(object sender, RoutedEventArgs e)
 	{
 		string target = Vm.TargetComputer;
@@ -190,6 +254,28 @@ public partial class MainWindow : FluentWindow
 			MessageBox.Show("Enter a target computer first.", "Graph view", MessageBoxButton.OK, MessageBoxImage.Information);
 			return;
 		}
+		if (EmbeddedGraphPanel.Visibility == Visibility.Visible)
+		{
+			EmbeddedGraphPanel.Visibility = Visibility.Collapsed;
+			return;
+		}
+		EmbeddedGraphPanel.Visibility = Visibility.Visible;
+		_ = LoadEmbeddedGraphAsync(target);
+	}
+
+	private void OnEmbeddedGraphClose(object sender, RoutedEventArgs e)
+		=> EmbeddedGraphPanel.Visibility = Visibility.Collapsed;
+
+	private void OnEmbeddedGraphRefresh(object sender, RoutedEventArgs e)
+	{
+		string target = Vm.TargetComputer;
+		if (!string.IsNullOrWhiteSpace(target)) _ = LoadEmbeddedGraphAsync(target);
+	}
+
+	private void OnEmbeddedGraphPopout(object sender, RoutedEventArgs e)
+	{
+		string target = Vm.TargetComputer;
+		if (string.IsNullOrWhiteSpace(target)) return;
 		var graph = new Views.GraphWindow(
 			App.Services.GetRequiredService<PowerShellHost>(),
 			target,
@@ -198,6 +284,160 @@ public partial class MainWindow : FluentWindow
 		graph.Owner = this;
 		graph.ActionRequested += OnGraphActionRequested;
 		graph.Show();
+	}
+
+	private GraphModel? _embeddedGraphModel;
+
+	private async Task LoadEmbeddedGraphAsync(string target)
+	{
+		EmbeddedGraphTarget.Text = target;
+		EmbeddedGraphDetails.Text = "Collecting graph for " + target + " …";
+		EmbeddedGraphCanvas.Children.Clear();
+		try
+		{
+			var ps = App.Services.GetRequiredService<PowerShellHost>();
+			var svc = new GraphDataService(ps);
+			var model = await svc.CollectAsync(target, new Progress<ActionOutput>(), System.Threading.CancellationToken.None);
+			_embeddedGraphModel = model;
+			// Open consolidated: collapse EVERY category cluster so the first view is just the
+			// machine + category hubs. Click a category (▸) to expand it.
+			foreach (var n in model.Nodes)
+				if (n.Kind == NodeKind.Cluster) n.IsCollapsed = true;
+			model.ApplyCollapseState();
+			RenderEmbeddedGraph();
+			UpdateEmbeddedGraphStatus();
+		}
+		catch (Exception ex)
+		{
+			EmbeddedGraphDetails.Text = "Graph failed: " + ex.Message;
+		}
+	}
+
+	private void UpdateEmbeddedGraphStatus()
+	{
+		if (_embeddedGraphModel == null) return;
+		int vis = _embeddedGraphModel.Nodes.Count(n => n.Visible);
+		int total = _embeddedGraphModel.Nodes.Count;
+		int cats = _embeddedGraphModel.Nodes.Count(n => n.Kind == NodeKind.Cluster);
+		EmbeddedGraphDetails.Text = $"{vis} of {total} nodes shown · {cats} categories · click a category (▸) to expand it, or any node for details.";
+	}
+
+	// Header "Expand all / Collapse all" toggle — stateless: if anything is collapsed, expand
+	// everything; otherwise collapse everything.
+	private void OnEmbeddedGraphToggleAll(object sender, RoutedEventArgs e)
+	{
+		if (_embeddedGraphModel == null) return;
+		bool anyCollapsed = _embeddedGraphModel.Nodes.Any(n => n.Kind == NodeKind.Cluster && n.IsCollapsed);
+		foreach (var n in _embeddedGraphModel.Nodes)
+			if (n.Kind == NodeKind.Cluster) n.IsCollapsed = !anyCollapsed;
+		_embeddedGraphModel.ApplyCollapseState();
+		if (sender is System.Windows.Controls.Button b) b.Content = anyCollapsed ? "Collapse all" : "Expand all";
+		RenderEmbeddedGraph();
+		UpdateEmbeddedGraphStatus();
+	}
+
+	private void OnEmbeddedGraphCanvasSizeChanged(object sender, SizeChangedEventArgs e)
+		=> RenderEmbeddedGraph();
+
+	private void RenderEmbeddedGraph()
+	{
+		if (_embeddedGraphModel == null)
+			return;
+		var canvas = EmbeddedGraphCanvas;
+		double w = canvas.ActualWidth, h = canvas.ActualHeight;
+		if (w < 40 || h < 40)
+			return;
+		canvas.Children.Clear();
+		var nodes = _embeddedGraphModel.Nodes.Where(n => n.Visible).ToList();
+		if (nodes.Count == 0)
+			return;
+		var machine = nodes.FirstOrDefault(n => n.Kind == NodeKind.Machine) ?? nodes[0];
+		double cx = w / 2, cy = h / 2;
+		machine.X = cx;
+		machine.Y = cy;
+		var others = nodes.Where(n => n != machine).ToList();
+		double maxR = Math.Min(w, h) / 2 - 70;
+		if (maxR < 60) maxR = 60;
+		int perRing = 14;
+		int rings = (others.Count / perRing) + 1;
+		for (int i = 0; i < others.Count; i++)
+		{
+			int ring = i / perRing;
+			int inRing = i % perRing;
+			int ringCount = Math.Min(perRing, others.Count - ring * perRing);
+			double r = maxR * (0.45 + 0.55 * (ring + 1) / (double)rings);
+			double ang = 2 * Math.PI * inRing / Math.Max(1, ringCount) - Math.PI / 2 + ring * 0.35;
+			others[i].X = cx + r * Math.Cos(ang);
+			others[i].Y = cy + r * Math.Sin(ang);
+		}
+		var borderBrush = (System.Windows.Media.Brush)FindResource("Border");
+		foreach (var edge in _embeddedGraphModel.Edges)
+		{
+			if (!edge.A.Visible || !edge.B.Visible)
+				continue;
+			canvas.Children.Add(new System.Windows.Shapes.Line
+			{
+				X1 = edge.A.X, Y1 = edge.A.Y, X2 = edge.B.X, Y2 = edge.B.Y,
+				StrokeThickness = 1, Stroke = borderBrush,
+			});
+		}
+		foreach (var node in nodes)
+		{
+			bool isMachine = node == machine;
+			bool isCluster = node.Kind == NodeKind.Cluster;
+			System.Windows.Media.Brush accent = node.Health switch
+			{
+				HealthState.Critical => (System.Windows.Media.Brush)FindResource("Error"),
+				HealthState.Warning => (System.Windows.Media.Brush)FindResource("Warning"),
+				_ => (System.Windows.Media.Brush)FindResource(isMachine ? "Accent" : isCluster ? "Accent2" : "BorderStrong"),
+			};
+			var label = new System.Windows.Controls.TextBlock
+			{
+				Text = isCluster ? (node.IsCollapsed ? "▸ " : "▾ ") + node.Label : node.Label,
+				Foreground = (System.Windows.Media.Brush)FindResource("TextPrimary"),
+				FontSize = isMachine ? 12 : isCluster ? 11 : 10.5,
+				FontWeight = (isMachine || isCluster) ? FontWeights.SemiBold : FontWeights.Normal,
+			};
+			var box = new System.Windows.Controls.Border
+			{
+				Background = (System.Windows.Media.Brush)FindResource(isMachine || isCluster ? "BgElevated" : "BgCard"),
+				BorderBrush = accent,
+				BorderThickness = new Thickness(isMachine || isCluster ? 2 : 1),
+				CornerRadius = new CornerRadius(isMachine ? 6 : isCluster ? 4 : 11),
+				Padding = new Thickness(isCluster ? 10 : 8, isCluster ? 5 : 4, isCluster ? 10 : 8, isCluster ? 5 : 4),
+				Cursor = System.Windows.Input.Cursors.Hand,
+				Tag = node,
+				Child = label,
+			};
+			box.MouseLeftButtonUp += OnEmbeddedNodeClick;
+			box.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+			System.Windows.Controls.Canvas.SetLeft(box, node.X - box.DesiredSize.Width / 2);
+			System.Windows.Controls.Canvas.SetTop(box, node.Y - box.DesiredSize.Height / 2);
+			canvas.Children.Add(box);
+		}
+	}
+
+	private void OnEmbeddedNodeClick(object sender, System.Windows.Input.MouseButtonEventArgs e)
+	{
+		if (sender is System.Windows.Controls.Border b && b.Tag is GraphNode node)
+		{
+			// Clicking a category hub expands/collapses it in place.
+			if (node.Kind == NodeKind.Cluster && _embeddedGraphModel != null)
+			{
+				node.IsCollapsed = !node.IsCollapsed;
+				_embeddedGraphModel.ApplyCollapseState();
+				RenderEmbeddedGraph();
+				UpdateEmbeddedGraphStatus();
+				return;
+			}
+			var sb = new System.Text.StringBuilder();
+			sb.Append(node.Label).Append("  (").Append(node.Kind).Append(')');
+			if (node.Health != HealthState.Normal)
+				sb.Append("  ·  ").Append(node.Health);
+			foreach (var kv in node.Details)
+				sb.Append("      ").Append(kv.Key).Append(": ").Append(kv.Value);
+			EmbeddedGraphDetails.Text = sb.ToString();
+		}
 	}
 
 	private async void OnGraphActionRequested(object? sender, Views.NodeActionRequest req)

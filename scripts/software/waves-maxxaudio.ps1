@@ -19,7 +19,13 @@ Invoke-Command -ComputerName $ComputerName -ScriptBlock {
     }
 
     Write-Information "Restarting $serviceName..." -InformationAction Continue
-    Restart-Service -Name $serviceName -Force -ErrorAction SilentlyContinue
+    Restart-Service -Name $serviceName -Force -ErrorAction SilentlyContinue -ErrorVariable restartError
+
+    # Verify the restart actually succeeded. -ErrorAction SilentlyContinue swallows the
+    # non-terminating errors Restart-Service emits on a hung/access-denied service, so a
+    # failed restart must NOT be reported as a fix. Re-query the service and confirm it is Running.
+    $svcAfter = Get-Service -Name $serviceName -ErrorAction SilentlyContinue
+    $restarted = ($null -ne $svcAfter) -and ($svcAfter.Status -eq 'Running')
 
     # Clear user-level Waves cache
     foreach ($userDir in Get-ChildItem 'C:\Users' -Directory -ErrorAction SilentlyContinue) {
@@ -29,5 +35,17 @@ Invoke-Command -ComputerName $ComputerName -ScriptBlock {
         }
     }
 
-    [pscustomobject]@{ ComputerName = $env:COMPUTERNAME; Fixed = $true; ServiceRestarted = $serviceName }
+    if ($restarted) {
+        [pscustomobject]@{ ComputerName = $env:COMPUTERNAME; Fixed = $true; ServiceRestarted = $serviceName }
+    }
+    else {
+        $reason = if ($restartError) {
+            ($restartError | Select-Object -First 1).ToString()
+        }
+        else {
+            $status = if ($svcAfter) { $svcAfter.Status } else { 'not present' }
+            "Service '$serviceName' did not reach Running state after restart (status: $status)."
+        }
+        [pscustomobject]@{ ComputerName = $env:COMPUTERNAME; Fixed = $false; ServiceRestarted = $serviceName; Reason = $reason }
+    }
 } -ErrorAction Stop

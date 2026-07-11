@@ -37,7 +37,7 @@ $classFilter = if ([string]::IsNullOrWhiteSpace($Classes)) {
 elseif ($Classes -eq '*') { $null }   # null = no filter, return everything
 else { $Classes -split ',' | ForEach-Object { $_.Trim() } | Where-Object { $_ } }
 
-Invoke-Command -ComputerName $ComputerName -ArgumentList (,$classFilter), $IncludeDisabled -ScriptBlock {
+Invoke-Command -ComputerName $ComputerName -ArgumentList $classFilter, $IncludeDisabled -ScriptBlock {
     param($classes, $includeDisabled)
 
     # --- 1. All PnP devices ----------------------------------------------
@@ -102,7 +102,6 @@ Invoke-Command -ComputerName $ComputerName -ArgumentList (,$classFilter), $Inclu
                 'SCSIAdapter'   { 'Storage controller' }
                 'AudioEndpoint' { 'Audio' }
                 'Media'         { 'Audio' }
-                'MEDIA'         { 'Audio' }
                 'Sound'         { 'Audio' }
                 'Display'       { 'Display adapter' }
                 'Monitor'       { 'Monitor' }

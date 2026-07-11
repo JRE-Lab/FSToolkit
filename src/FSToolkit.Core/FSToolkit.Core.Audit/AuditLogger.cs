@@ -118,12 +118,27 @@ public sealed class AuditLogger : IAsyncDisposable
 		{
 			await ((DbConnection)(object)_conn).DisposeAsync();
 			SqliteConnection.ClearAllPools();
+				try
+				{
 			Directory.CreateDirectory(Path.GetDirectoryName(archivePath));
 			File.Move(_dbPath, archivePath);
 			SqliteConnection newConn = new SqliteConnection("Data Source=" + _dbPath);
 			await ((DbConnection)(object)newConn).OpenAsync();
 			await InitializeSchemaAsync(newConn);
 			_conn = newConn;
+				}
+				catch
+				{
+					// Rotation failed partway; _conn was already disposed + pools cleared above. Re-open a
+					// usable connection to whatever DB now exists at _dbPath, otherwise the singleton logger is
+					// left on a disposed connection and every later LogAsync/VerifyChain throws until restart.
+					SqliteConnection restore = new SqliteConnection("Data Source=" + _dbPath);
+					await ((DbConnection)(object)restore).OpenAsync();
+					await InitializeSchemaAsync(restore);
+					_conn = restore;
+					_lastHash = await LoadLastHashAsync();
+					throw;
+				}
 			_lastHash = "";
 		}
 		finally
@@ -190,7 +205,10 @@ public sealed class AuditLogger : IAsyncDisposable
 
 	private static string ComputeRowHash(string prevHash, AuditEntry e, string? parmsJson)
 	{
-		string s = string.Join("|", prevHash, e.TimestampUtc.ToString("o"), e.Operator, e.Source.ToString(), e.InvocationId, e.ActionId, e.TargetComputer ?? "", e.TargetUser ?? "", parmsJson ?? "", e.Status, e.Summary ?? "", e.DurationMs.ToString(), e.IsSensitive ? "1" : "0", e.ErrorMessage ?? "");
+		// SessionId and ActionName are folded into the hash so they are covered by the tamper-evident
+		// chain. This changes the hash format: audit chains created before this change will no longer
+		// verify and must be archived/rotated once (Export -> archive) after deploying this build.
+		string s = string.Join("|", prevHash, e.TimestampUtc.ToString("o"), e.Operator, e.Source.ToString(), e.SessionId ?? "", e.InvocationId, e.ActionId, e.ActionName, e.TargetComputer ?? "", e.TargetUser ?? "", parmsJson ?? "", e.Status, e.Summary ?? "", e.DurationMs.ToString(), e.IsSensitive ? "1" : "0", e.ErrorMessage ?? "");
 		return Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(s)));
 	}
 
@@ -216,6 +234,7 @@ public sealed class AuditLogger : IAsyncDisposable
 						InvocationId = ((DbDataReader)(object)reader).GetString(((DbDataReader)(object)reader).GetOrdinal("invocation_id")),
 						ActionId = ((DbDataReader)(object)reader).GetString(((DbDataReader)(object)reader).GetOrdinal("action_id")),
 						ActionName = ((DbDataReader)(object)reader).GetString(((DbDataReader)(object)reader).GetOrdinal("action_name")),
+						SessionId = (((DbDataReader)(object)reader).IsDBNull(((DbDataReader)(object)reader).GetOrdinal("session_id")) ? null : ((DbDataReader)(object)reader).GetString(((DbDataReader)(object)reader).GetOrdinal("session_id"))),
 						TargetComputer = (((DbDataReader)(object)reader).IsDBNull(((DbDataReader)(object)reader).GetOrdinal("target_computer")) ? null : ((DbDataReader)(object)reader).GetString(((DbDataReader)(object)reader).GetOrdinal("target_computer"))),
 						TargetUser = (((DbDataReader)(object)reader).IsDBNull(((DbDataReader)(object)reader).GetOrdinal("target_user")) ? null : ((DbDataReader)(object)reader).GetString(((DbDataReader)(object)reader).GetOrdinal("target_user"))),
 						Status = ((DbDataReader)(object)reader).GetString(((DbDataReader)(object)reader).GetOrdinal("status")),

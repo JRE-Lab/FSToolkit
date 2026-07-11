@@ -42,7 +42,14 @@ Invoke-Command -ComputerName $ComputerName -ScriptBlock {
     foreach ($f in $folders) {
         if (Test-Path $f) {
             Remove-Item -Path $f -Recurse -Force -ErrorAction SilentlyContinue
-            $removed++
+            # Only count folders that are actually gone; a locked/residual file
+            # leaves the folder behind, and -ErrorAction SilentlyContinue would
+            # otherwise swallow the error and over-report the count.
+            if (Test-Path $f) {
+                Write-Warning "Failed to fully remove: $f (in use or access denied)"
+            } else {
+                $removed++
+            }
         }
     }
 

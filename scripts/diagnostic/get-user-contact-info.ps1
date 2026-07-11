@@ -5,7 +5,9 @@
   Falls back silently if fields are missing.
 #>
 param(
-    [Parameter(Mandatory)][string]$ComputerName,
+    # User-scoped action: $ComputerName is accepted for host compatibility but unused
+    # (AD lookup needs only $UserName). Not mandatory, so CLI works without a target.
+    [string]$ComputerName,
     [Parameter(Mandatory)][string]$UserName
 )
 $ErrorActionPreference = 'Stop'

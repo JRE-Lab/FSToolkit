@@ -17,10 +17,16 @@ Invoke-Command -ComputerName $ComputerName -ScriptBlock {
     # ============================================
 
     $patched = 0
+    $failures = @()
     foreach ($k in $midasKeys) {
         if (Test-Path $k) {
-            Set-ItemProperty -Path $k -Name 'HostBrowser64Bit' -Value 1 -Type DWord -ErrorAction SilentlyContinue
-            $patched++
+            try {
+                Set-ItemProperty -Path $k -Name 'HostBrowser64Bit' -Value 1 -Type DWord -ErrorAction Stop
+                $patched++
+            }
+            catch {
+                $failures += "HostBrowser64Bit on '$k': $($_.Exception.Message)"
+            }
         }
     }
 
@@ -29,10 +35,21 @@ Invoke-Command -ComputerName $ComputerName -ScriptBlock {
         'HKLM:\SOFTWARE\Microsoft\Internet Explorer\Main\FeatureControl\FEATURE_BROWSER_EMULATION',
         'HKLM:\SOFTWARE\WOW6432Node\Microsoft\Internet Explorer\Main\FeatureControl\FEATURE_BROWSER_EMULATION'
     )
+    $browserEmulationSet = $true
     foreach ($k in $femuHives) {
-        if (-not (Test-Path $k)) { New-Item -Path $k -Force | Out-Null }
-        Set-ItemProperty -Path $k -Name 'midas.exe' -Value 11001 -Type DWord -ErrorAction SilentlyContinue
+        try {
+            if (-not (Test-Path $k)) { New-Item -Path $k -Force -ErrorAction Stop | Out-Null }
+            Set-ItemProperty -Path $k -Name 'midas.exe' -Value 11001 -Type DWord -ErrorAction Stop
+        }
+        catch {
+            $browserEmulationSet = $false
+            $failures += "midas.exe browser emulation on '$k': $($_.Exception.Message)"
+        }
     }
 
-    [pscustomobject]@{ ComputerName = $env:COMPUTERNAME; MidasKeysPatched = $patched; BrowserEmulationSet = $true }
+    if ($failures.Count -gt 0) {
+        throw "One or more registry writes failed: $($failures -join '; ')"
+    }
+
+    [pscustomobject]@{ ComputerName = $env:COMPUTERNAME; MidasKeysPatched = $patched; BrowserEmulationSet = $browserEmulationSet }
 } -ErrorAction Stop
