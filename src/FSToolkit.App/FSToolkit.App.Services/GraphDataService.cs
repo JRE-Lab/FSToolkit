@@ -20,6 +20,9 @@ public sealed class GraphDataService
 
     public async Task<GraphModel> CollectAsync(string target, IProgress<ActionOutput> progress, CancellationToken ct)
     {
+        // Sample mode never touches this PC or the network.
+        if (SampleData.IsSample(target)) return BuildGraph(target, SampleData.Create());
+
         var scripts = new Dictionary<string, string>
         {
             ["system"] = @"
@@ -240,6 +243,11 @@ $sb = $null; try { $sb = Confirm-SecureBootUEFI -EA SilentlyContinue } catch {}
         };
 
         var map = await _ps.RunInSessionAsync(target, scripts, progress, ct);
+        return BuildGraph(target, map);
+    }
+
+    private static GraphModel BuildGraph(string target, IReadOnlyDictionary<string, IReadOnlyList<object>> map)
+    {
         var g = new GraphModel();
 
         // Center machine

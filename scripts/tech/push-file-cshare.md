@@ -13,4 +13,4 @@ WHAT IT DOES NOT DO
 GOTCHAS
   Requires SMB access (TCP 445) to the admin share, plus your account being in the target's
   local Administrators group (domain admin or LAPS password). DestinationPath is relative to
-  C:\ on the target — 'Temp\installer.msi' becomes C:\Temp\installer.msi.
+  C:\ on the target - 'Temp\installer.msi' becomes C:\Temp\installer.msi.

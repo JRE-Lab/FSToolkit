@@ -11,6 +11,6 @@ WHAT IT DOES NOT DO
   against the target, fix WinRM first; WMI repair won't help.
 
 GOTCHAS
-  Destructive — will invalidate the stale repository and rebuild from scratch. Third-party
+  Destructive - will invalidate the stale repository and rebuild from scratch. Third-party
   WMI providers (Dell Command | Monitor, HP agents) may need to be reinstalled after.
   Reboot recommended before trusting the result.

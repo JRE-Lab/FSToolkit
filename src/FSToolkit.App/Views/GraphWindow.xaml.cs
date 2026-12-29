@@ -51,8 +51,22 @@ public partial class GraphWindow : Window
         _registry = registry;
         _orchestrator = orchestrator;
         TargetLabel.Text = target;
+        if (SampleData.IsSample(target))
+        {
+            TargetLabel.Text = target + " (sample data)";
+            ScanBtn.IsEnabled = false;
+            AllActionsBtn.IsEnabled = false;
+        }
         BuildLegend();
         Loaded += async (_, _) => await LoadAsync();
+    }
+
+    // Sample mode shows made-up data, so nothing in this window may run a command.
+    private bool BlockedInSampleMode()
+    {
+        if (!SampleData.IsSample(_target)) return false;
+        StatusLabel.Text = "Sample data: actions are turned off";
+        return true;
     }
 
     private async Task LoadAsync()
@@ -66,6 +80,8 @@ public partial class GraphWindow : Window
             SeedLayout();
             RenderGraph();
             StartLayout();
+            if (SampleData.IsSample(_target))
+                ShowDetails(_model.Nodes.First(n => n.Kind == NodeKind.Service && n.Health == HealthState.Critical));
         }
         catch (Exception ex)
         {
@@ -119,7 +135,7 @@ public partial class GraphWindow : Window
             StepLayout();
             UpdatePositions();
             _layoutTicks++;
-            if (_layoutTicks > maxTicks) { _layoutTimer!.Stop(); }
+            if (_layoutTicks > maxTicks) { _layoutTimer!.Stop(); FitToView(); }
         };
         _layoutTimer.Start();
         Dispatcher.BeginInvoke(new Action(FitToView), DispatcherPriority.Loaded);
@@ -660,6 +676,7 @@ public partial class GraphWindow : Window
 
     private void RequestAction(string actionId, string paramName, string paramValue, string label)
     {
+        if (BlockedInSampleMode()) return;
         // __local.* are handled inside the graph window (network probes, re-root, quick ops),
         // not routed to the main orchestrator.
         if (actionId.StartsWith("__local."))
@@ -683,6 +700,7 @@ public partial class GraphWindow : Window
 
     private async void HandleLocalAction(string actionId, string value, string label)
     {
+        if (BlockedInSampleMode()) return;
         // Re-root: rebuild the entire graph centered on a different host.
         if (actionId == "__local.reroot")
         {
@@ -751,6 +769,7 @@ public partial class GraphWindow : Window
 
     private async Task RunActionInlineAsync(IAction action, IReadOnlyDictionary<string, object?> parameters)
     {
+        if (BlockedInSampleMode()) return;
         if (_orchestrator == null)
         {
             ActionRequested?.Invoke(this, new NodeActionRequest(action.Id, _target,
@@ -991,6 +1010,7 @@ public partial class GraphWindow : Window
 
     private async Task RefreshSelectedNodeStatusAsync()
     {
+        if (BlockedInSampleMode()) return;
         if (_selectedNode == null) return;
         try
         {
@@ -1132,6 +1152,7 @@ public partial class GraphWindow : Window
 
     private async Task FetchLiveDetailAsync(GraphNode n)
     {
+        if (BlockedInSampleMode()) return;
         StatusLabel.Text = "Fetching details…";
         try
         {
@@ -1417,9 +1438,10 @@ public partial class GraphWindow : Window
 
     private async void OnScanSubnet(object sender, RoutedEventArgs e)
     {
+        if (BlockedInSampleMode()) return;
         var confirm = MessageBox.Show(
             "Subnet discovery performs a ping sweep of the local /24 to find other live hosts.\n\n" +
-            "On a managed/hospital network this can generate security alerts. Only proceed if you are " +
+            "On a managed network this can generate security alerts. Only proceed if you are " +
             "authorized to scan this segment.\n\nContinue?",
             "Scan subnet", MessageBoxButton.YesNo, MessageBoxImage.Warning);
         if (confirm != MessageBoxResult.Yes) return;
@@ -1457,7 +1479,7 @@ public partial class GraphWindow : Window
     private async Task<List<string>> ScanSubnetAsync(IProgress<ActionOutput> progress, CancellationToken ct)
     {
         // Discover live hosts by MULTIPLE methods, because a huge share of devices (Windows boxes
-        // with the firewall on, printers, medical/IoT devices, managed switches) DO NOT answer ICMP
+        // with the firewall on, printers, IoT devices, managed switches) DO NOT answer ICMP
         // ping but DO answer on a service port or already sit in the ARP table. Ping-only scanning
         // is why "I know it's online" hosts were missed.
         string script = @"

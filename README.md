@@ -1,123 +1,68 @@
 # FSToolkit.Next
 
-[![build](https://github.com/JRE-Lab/FSToolkit/actions/workflows/build.yml/badge.svg)](https://github.com/JRE-Lab/FSToolkit/actions/workflows/build.yml)
+A Windows desktop app that helps IT support staff find and fix problems on Windows PCs, on their own machine or over the network.
 
-**A modern remote Windows administration toolkit for IT teams — by James Elliott.**
+![Graph view showing a sample PC, its printers, services, disks and connections](docs/images/graph-view.png)
 
-A .NET 8 WPF desktop app that gives a help‑desk / desktop‑support technician a single,
-graph‑driven console for diagnosing and fixing Windows workstations across a network. It
-wraps **95 PowerShell actions** in 6 categories behind a point‑and‑click UI, runs them locally
-or against remote targets over WinRM, and writes a tamper‑evident audit log of everything it does.
+*The real app running with `--sample`. The computer, names and addresses are made up.*
 
-It's a ground‑up refresh of a 15‑year‑old in‑house "FS Maintenance Toolkit," rebuilt as a
-testable, portable, source‑controlled application.
+## Why it matters
 
-> ⚠️ **Authorized use only.** This is an active remote‑administration tool (it can read LAPS
-> passwords, clear credentials, reboot machines, deploy software, and scan subnets). Use it only
-> on systems and networks you own or are explicitly authorized to manage. See
-> [Security & authorization](#security--authorization).
+Support technicians often jump between a dozen tools to answer one question about a PC. FSToolkit gathers the PC's state in one picture, marks what looks wrong, and offers the matching fix next to it. Each action is written to an audit log.
 
----
+## What it does
 
-## Highlights
+- **Graph view.** Shows a PC with its printers, services, disks, connections, updates and certificates. Problems are marked in orange or red.
+- **94 actions.** PowerShell scripts for diagnostics, printers, software fixes, maintenance and processes. See the [full list](SCRIPT-REFERENCE.md).
+- **Local or remote.** Runs on this PC or on others through PowerShell remoting (WinRM).
+- **Audit log.** Saves each action to a local SQLite file. Entries are hash-chained so later edits can be detected, and password fields are redacted before saving.
+- **Command line.** The same actions can run from scripts.
 
-- **Graph view** — a live, machine‑centred node map (the target, its peripherals, sessions,
-  software, listening ports, scheduled tasks, certs, hardware). Health‑coloured nodes, drill‑down
-  sub‑graphs, snapshot + diff, PNG/JSON export, and a monitoring mode that auto‑refreshes every
-  30s and pulses on change. Any of the 95 actions can be launched directly from a node.
-- **95 actions, 6 categories** — Diagnostics, Tech Menu, Printer Options, Common Software Fixes,
-  Computer Maintenance, and Processes & Services. Full list in
-  [`SCRIPT-REFERENCE.md`](SCRIPT-REFERENCE.md).
-- **Local or remote** — every action works against `.`/`localhost` or a remote host over WinRM,
-  with a loopback‑safe execution path so the local machine is a valid target everywhere.
-- **Multi‑method subnet discovery** — finds ping‑silent devices (printers, firewalled PCs,
-  medical/IoT gear) via ping **+** TCP probes **+** the ARP table, and resolves host names.
-- **Portable** — runs from a USB stick; DNS suffix is auto‑detected from the host PC with a
-  saved per‑site override, so it works at any site without knowing the domain in advance.
-- **Tamper‑evident audit log** — every run is recorded to a local SQLite `audit.db` with a hash
-  chain; password‑kind parameters are redacted at write time. A diagnostic bundle is one click.
-- **CLI mode** — the same actions are scriptable from the command line for automation.
+## Try it safely
 
-## Requirements
-
-- **Windows 10 / 11** (x64).
-- **Run as administrator** — most actions need elevation; the app warns on startup if it isn't elevated.
-- **WinRM / PowerShell remoting** enabled on remote targets (there's a "Enable PowerShell remoting" action to help bootstrap).
-- Admin share (`\\<target>\C$`) reachable for the file‑copy / deploy actions.
-- To build from source: **.NET 8 SDK**.
-
-## Quick start (USB / prebuilt)
-
-1. Copy the published `FSToolkit` folder to a USB stick (see [build](#build-from-source)).
-2. Right‑click **`FSToolkit.Next.exe`** → **Run as administrator**.
-3. Type a computer name (or `.` for the local machine) and press **Enter** to run preflight and
-   load the overview.
-4. Open the **Graph view** to explore the machine and launch actions from nodes.
-
-## Build from source
+You need Windows 10 or 11 and the [.NET 8 SDK](https://dotnet.microsoft.com/download) or newer.
 
 ```powershell
-# one-shot: build, publish self-contained, and deploy to a USB drive (D: by default)
-build.bat D
+git clone https://github.com/JRE-Lab/FSToolkit.git
+cd FSToolkit
+dotnet build FSToolkit.Next.sln -c Release
+.\src\FSToolkit.App\bin\Release\net8.0-windows\FSToolkit.Next.exe --sample
 ```
 
-Or with the .NET CLI directly:
+Sample mode uses made-up data. It does not read your PC or network, and its actions are turned off.
+
+To list every action without running one, add `--list` in place of `--sample`.
+
+## Real use
+
+Run the app as administrator and enter a computer name, or `.` for your own PC. Remote PCs need PowerShell remoting turned on. `build.bat D` builds a portable copy on USB drive `D:`.
+
+Many actions change or remove things. Some can read local admin passwords, clear saved credentials, restart PCs or scan a network. Use them only on systems you own or have written permission to manage.
+
+## How it works
+
+| Folder | Contents |
+|---|---|
+| `src/FSToolkit.Core` | Action list, PowerShell runner and audit log, with no user interface code |
+| `src/FSToolkit.App` | WPF desktop app and command line |
+| `scripts` | The PowerShell script behind each action |
+
+## Status
+
+Version 10.6.6, a working tool.
+
+- The solution builds with 0 errors. It still has 248 compiler warnings, mostly from generated-looking code: the C# source was rebuilt from a compiled copy after the original was lost.
+- 189 automated checks confirm that every script parses and takes the expected parameters. They do not run the actions.
+- Some software fixes are for specific products and have paths you must adjust. The script headers say which.
+
+Run the checks with [Pester](https://pester.dev) 5:
 
 ```powershell
-dotnet restore FSToolkit.Next.sln
-dotnet build   FSToolkit.Next.sln -c Release
-# self-contained publish (what build.bat does):
-dotnet publish src\FSToolkit.App\FSToolkit.App.csproj -c Release -r win-x64 --self-contained true
+Invoke-Pester scripts/tests
 ```
 
-> **PowerShell modules:** the app hosts PowerShell in‑process, so the PowerShell SDK's built‑in
-> modules must sit in a `Modules\` folder next to the exe. `build.bat` bundles them automatically;
-> see [`RECOVERY-NOTES.md`](RECOVERY-NOTES.md) if you ever see a "cannot find the built‑in module" error.
-
-## Architecture
-
-```
-src/
-  FSToolkit.Core/        logic only, no UI — testable in isolation
-    ActionOrchestrator        routes an action to local or remote execution
-    PowerShell/               in-process PowerShell host (+ loopback shim for remote -Session)
-    Actions/                  IAction, ScriptAction, ActionRegistry, ActionParameter
-    Actions.Implementations.* one class per action, grouped by category
-    Audit/                    hash-chained SQLite audit log + redaction
-  FSToolkit.App/         WPF UI (MVVM via CommunityToolkit.Mvvm, WPF-UI Fluent theme, Serilog)
-    Views/GraphWindow         the graph console
-    ViewModels/ Services/     MainViewModel, Preflight, TargetOverview, GraphData, UserSettings
-scripts/                 the 95 .ps1 actions, by category (copied next to the exe at build)
-```
-
-The **Core/App split is deliberate**: all logic lives in `FSToolkit.Core` with zero WPF
-dependencies so it can be exercised without a UI. The app was rebuilt from a decompile after a
-total source loss — see [`RECOVERY-NOTES.md`](RECOVERY-NOTES.md).
-
-## Security & authorization
-
-This tool performs **active operations on live networks**. Some specifics worth calling out:
-
-- **Subnet scan** does a light TCP touch on common ports across the whole /24 — that is more
-  visible to security monitoring than a ping sweep. Keep it **opt‑in and authorized**; the UI warns
-  before running it on a managed network.
-- Actions like **Reveal LAPS password**, **Clear Windows credentials**, **Auto‑login breaker**,
-  **Restart workstation**, and **Deploy software** are powerful and audited.
-- Every run is written to the hash‑chained audit log. Password‑kind parameters are redacted at
-  audit‑write time, and the exported diagnostic bundle is safe to share.
-
-**Get written authorization before using this at any site.** It is built for IT staff operating
-on networks they are employed/contracted to administer.
-
-## Documentation
-
-- [`SCRIPT-REFERENCE.md`](SCRIPT-REFERENCE.md) — all 95 actions, by category, with descriptions.
-- [`CHANGELOG.md`](CHANGELOG.md) — version history (current: v10.6.6).
-- [`RECOVERY-NOTES.md`](RECOVERY-NOTES.md) — how the source was recovered and how to build/deploy.
-- [`CONTRIBUTING.md`](CONTRIBUTING.md) — how to add an action and the verify‑before‑ship workflow.
+Designed, directed and tested by James Elliott, built with AI coding tools.
 
 ## License
 
-Copyright © 2026 James Elliott. **All rights reserved** — see [`LICENSE`](LICENSE). Source is
-public for reference; it is not open source and may not be reused or redistributed without
-permission.
+Copyright 2026 James Elliott. All rights reserved. You may read the source, but it is not open source. See [LICENSE](LICENSE).

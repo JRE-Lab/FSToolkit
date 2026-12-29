@@ -212,7 +212,7 @@ public partial class MainWindow : FluentWindow
 		panel.Children.Add(tb);
 		panel.Children.Add(new System.Windows.Controls.TextBlock
 		{
-			Text = "e.g.  hospital.org   or   site1.corp.local, ad.hospital.org",
+			Text = "e.g.  example.com   or   site1.example.com, ad.example.com",
 			Foreground = (System.Windows.Media.Brush)FindResource("TextTertiary"),
 			FontSize = 10, Margin = new Thickness(0, 4, 0, 14),
 		});

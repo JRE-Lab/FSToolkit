@@ -10,11 +10,11 @@ WHAT IT DOES
     - binary in AppData / Temp (+1)
     - random or GUID-style filename (+1)
     - unsigned binary (+2)
-    - WMI permanent event subscription (+3 — almost always malicious)
+    - WMI permanent event subscription (+3 - almost always malicious)
 
 WHAT IT DOES NOT DO
-  Not an EDR replacement. Low score ≠ clean — legit software sometimes lives in AppData.
-  High score ≠ certain malware — dev tools and portable apps trip heuristics all the time.
+  Not an EDR replacement. Low score ≠ clean - legit software sometimes lives in AppData.
+  High score ≠ certain malware - dev tools and portable apps trip heuristics all the time.
   Use this to prioritize what to look at, not as ground truth.
 
 GOTCHAS

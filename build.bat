@@ -1,6 +1,6 @@
 @echo off
 REM ============================================================
-REM  FSToolkit.Next v10.0.5  -  by James Elliott
+REM  FSToolkit.Next  -  by James Elliott
 REM  Build + deploy to USB, ready to run cleanly.
 REM  Usage:  build.bat [USB_DRIVE_LETTER]      e.g.  build.bat D
 REM ============================================================
@@ -8,7 +8,7 @@ setlocal
 if "%~1"=="" (set USB=D) else (set USB=%~1)
 
 echo.
-echo  Building FSToolkit.Next v10.0.5 ...
+echo  Building FSToolkit.Next ...
 echo.
 dotnet publish src\FSToolkit.App\FSToolkit.App.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=false --nologo
 if errorlevel 1 ( echo. & echo  BUILD FAILED - see errors above. & exit /b 1 )
