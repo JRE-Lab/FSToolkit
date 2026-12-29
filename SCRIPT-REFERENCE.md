@@ -1,7 +1,5 @@
 # FSToolkit.Next — Script Reference
 
-_A modern refresh of the 15-year-old FS Maintenance Toolkit — **by James Elliott**._
-
 **94 actions** across 6 categories. Each action runs a PowerShell script under `scripts/<category>/`.
 
 ```

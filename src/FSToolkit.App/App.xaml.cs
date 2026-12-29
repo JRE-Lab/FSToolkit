@@ -129,6 +129,14 @@ public partial class App : Application
 				Environment.SetEnvironmentVariable("PSModulePath", string.IsNullOrEmpty(text2) ? text : (text + ";" + text2));
 			}
 		}
+		if (e.Args.Length == 1 && e.Args[0] == "--sample")
+		{
+			// Made-up data only: no PowerShell session, no audit log, and no actions to run.
+			var sample = new Views.GraphWindow(new PowerShellHost(1, 1), SampleData.Target);
+			sample.Closed += (_, _) => Shutdown();
+			sample.Show();
+			return;
+		}
 		if (CliMode.IsCliInvocation(e.Args))
 		{
 			try

@@ -1,6 +1,10 @@
 # FSToolkit.Next — Changelog
 by James Elliott
 
+## Unreleased
+- Added `FSToolkit.Next.exe --sample`: opens the graph view with made-up data and all actions turned off.
+- The graph now fits the window after the layout settles.
+
 ## v10.6.6 (current)
 - Live-validated every action end-to-end on a real domain-joined device (headless CLI, results cross-checked against independent PowerShell/WMI queries; state changes verified on-device and rolled back).
 - Fixed 5 HIGH-severity data-loss bugs: `reset-browser` could wipe all users' profiles (now requires a target user); `remove-old-monitors` deleted active displays (now keys off device-node status); `disk-cleanup-advanced` force-enabled Downloads/Recycle Bin/Windows.old cleanup (now an allow-list of safe handlers); `network-reset-dhcp` could strand the target (now a one-shot SYSTEM task that survives the connection drop); `remove-unknown-profiles` could delete real profiles during transient DC issues (hardened guards).

@@ -23,6 +23,9 @@ jobs:
       - name: Build (Release)
         run: dotnet build FSToolkit.Next.sln -c Release --no-restore
 
+      - name: Hash-chain design check
+        run: python scripts/tests/verify_hash_chain.py
+
       - name: PowerShell script smoke test
         shell: pwsh
         run: |

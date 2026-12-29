@@ -44,9 +44,9 @@ An action is two things: a C# class that declares it, and a `.ps1` that does the
   ```powershell
   Invoke-Pester scripts/tests
   ```
-- **Audit integrity** — `scripts/tests/verify_hash_chain.py` validates the audit `audit.db`
-  hash chain end-to-end.
-- **Build must be clean** — `dotnet build FSToolkit.Next.sln -c Release` with 0 errors/0 warnings.
+- **Audit integrity** — `scripts/tests/verify_hash_chain.py` checks the hash-chain design in Python.
+  It does not read a real `audit.db`.
+- **Build must be clean** — `dotnet build FSToolkit.Next.sln -c Release` with 0 errors. The nullable-reference warnings are known.
 
 ## Verify before you ship
 
