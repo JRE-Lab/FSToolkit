@@ -5,16 +5,16 @@ consistent and the audit/test discipline intact.
 
 ## Project layout
 
-- `src/FSToolkit.Core` — all logic, no UI. Anything testable lives here.
-- `src/FSToolkit.App` — WPF UI only (MVVM). No business logic.
-- `scripts/<category>/` — the PowerShell action scripts, copied next to the exe at build time.
+- `src/FSToolkit.Core` - all logic, no UI. Anything testable lives here.
+- `src/FSToolkit.App` - WPF UI only (MVVM). No business logic.
+- `scripts/<category>/` - the PowerShell action scripts, copied next to the exe at build time.
 
 ## Adding a new action
 
 An action is two things: a C# class that declares it, and a `.ps1` that does the work.
 
 1. **Write the script** under `scripts/<category>/your-action.ps1`.
-   - It must be **loopback-safe** — running against `.` / `localhost` must behave like a remote run.
+   - It must be **loopback-safe** - running against `.` / `localhost` must behave like a remote run.
    - Emit objects (not formatted text) so the result table populates correctly.
    - Keep destructive/active-network behaviour explicit and documented at the top of the file.
 
@@ -34,19 +34,19 @@ An action is two things: a C# class that declares it, and a `.ps1` that does the
 
 3. **Mark secrets** as `ActionParameterKind.Password` so they are redacted in the audit log.
 
-4. **Document it** — add a line to [`SCRIPT-REFERENCE.md`](SCRIPT-REFERENCE.md) and bump
+4. **Document it** - add a line to [`SCRIPT-REFERENCE.md`](SCRIPT-REFERENCE.md) and bump
    [`CHANGELOG.md`](CHANGELOG.md).
 
 ## Testing
 
-- **PowerShell scripts** — `scripts/tests/Script.Smoke.Tests.ps1` parse-checks every `.ps1`.
+- **PowerShell scripts** - `scripts/tests/Script.Smoke.Tests.ps1` parse-checks every `.ps1`.
   Run with Pester:
   ```powershell
   Invoke-Pester scripts/tests
   ```
-- **Audit integrity** — `scripts/tests/verify_hash_chain.py` checks the hash-chain design in Python.
+- **Audit integrity** - `scripts/tests/verify_hash_chain.py` checks the hash-chain design in Python.
   It does not read a real `audit.db`.
-- **Build must be clean** — `dotnet build FSToolkit.Next.sln -c Release` with 0 errors. The nullable-reference warnings are known.
+- **Build must be clean** - `dotnet build FSToolkit.Next.sln -c Release` with 0 errors. The nullable-reference warnings are known.
 
 ## Verify before you ship
 

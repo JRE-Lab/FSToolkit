@@ -1,4 +1,4 @@
-# FSToolkit.Next — Script Reference
+# FSToolkit.Next - Script Reference
 
 **94 actions** across 6 categories. Each action runs a PowerShell script under `scripts/<category>/`.
 
@@ -8,7 +8,7 @@ FSToolkit.Next
 ├── Diagnostics  (14)
 │   ├── Get connected devices + drivers
 │   │       └─ Enumerate every attached peripheral (printers, scanners, fax, storage, USB, audio, video, network) with driver provider, version, date, and signed status
-│   ├── Disk usage — top folders by size
+│   ├── Disk usage - top folders by size
 │   │       └─ Scan a drive/path and report the top N folders by recursive size
 │   ├── Get GPO last update
 │   │       └─ Timestamp of the most recent successful Group Policy refresh on the target
@@ -43,12 +43,12 @@ FSToolkit.Next
 │   ├── BitLocker status
 │   │       └─ Report BitLocker encryption state for every fixed volume on the target
 │   ├── BitLocker disable+re-enable protectors
-│   │       └─ Suspend BitLocker key protectors and re-enable — the standard 'BitLocker won't unlock' fix
+│   │       └─ Suspend BitLocker key protectors and re-enable - the standard 'BitLocker won't unlock' fix
 │   ├── Clear Windows credentials (all users)
 │   │       └─ Clear cached credentials
 │   ├── Computer management (remote)
-│   │       └─ Open compmgmt.msc pointed at the target computer — users, groups, event viewer, services
-│   ├── Unable to load User Profile Service — FIX
+│   │       └─ Open compmgmt.msc pointed at the target computer - users, groups, event viewer, services
+│   ├── Unable to load User Profile Service - FIX
 │   │       └─ Repair the Default profile to fix the 'User Profile Service failed the sign-in' error
 │   ├── Generate computer report
 │   │       └─ Produce an HTML hardware/software report for the target
@@ -62,7 +62,7 @@ FSToolkit.Next
 │   │       └─ Force logoff of the currently active session on the target
 │   ├── Map network drives (create desktop shortcut)
 │   │       └─ Creates a MapNetworkDrives.lnk on the target's desktop that remaps the user's standard drives
-│   ├── Network — reset all to DHCP
+│   ├── Network - reset all to DHCP
 │   │       └─ Clear static IP config on every enabled adapter and fall back to DHCP
 │   ├── Pull file from \\\\target\\c$
 │   │       └─ Copy a file from the target's admin share back to your workstation
@@ -75,7 +75,7 @@ FSToolkit.Next
 │   ├── Remove unknown user profiles
 │   │       └─ Delete unresolvable / orphaned SID profiles left behind after AD changes
 │   ├── Remove user profile(s)
-│   │       └─ Delete one or more user profiles fully — registry + filesystem
+│   │       └─ Delete one or more user profiles fully - registry + filesystem
 │   ├── Repair WMI
 │   │       └─ Rebuild the WMI repository
 │   ├── Restart workstation
@@ -88,7 +88,7 @@ FSToolkit.Next
 │   │       └─ Launches taskmgr on the remote workstation session via psexec-equivalent (quser + process start)
 │   ├── Switch user
 │   │       └─ Lock the current session and show the logon screen, without signing the user out
-│   ├── Thin client — write filter
+│   ├── Thin client - write filter
 │   │       └─ Enable, disable, or gpupdate through the Unified Write Filter on thin clients
 │   └── WFC restart
 │           └─ Kill RA1000 + WFC processes and relaunch Big RED E
@@ -116,33 +116,33 @@ FSToolkit.Next
 │           └─ Restart the PrinterInstallerClientService
 │
 ├── Common Software Fixes  (19)
-│   ├── Ambir scanner — remove all
+│   ├── Ambir scanner - remove all
 │   │       └─ Remove every trace of Ambir scanner software, files and folders
 │   ├── Deploy software (push + silent install)
-│   │       └─ Push an MSI/EXE installer to the target's C$ share and run it silently — the EUCToolkit/SCCM-style deploy
+│   │       └─ Push an MSI/EXE installer to the target's C$ share and run it silently - the EUCToolkit/SCCM-style deploy
 │   ├── Enable Adobe Reader add-on in IE
 │   │       └─ Re-enable the Adobe Reader browser helper object in Internet Explorer
 │   ├── Font folder permission fix
 │   │       └─ Fix permissions on C:\\Windows\\Fonts for installers that fail with 'Access denied'
-│   ├── Java — add site to security list
+│   ├── Java - add site to security list
 │   │       └─ Append a site URL to Java's exception.sites file for the target user
 │   ├── Lawson status bar fix
 │   │       └─ Apply the Lawson status bar registry values fix
 │   ├── Macess crypto fix (restart req'd)
 │   │       └─ Fix Macess application errors like LDAP/crypto failures
-│   ├── Midas — enable IE hosting 64-bit
+│   ├── Midas - enable IE hosting 64-bit
 │   │       └─ Enable 64-bit IE hosting for Midas by setting the required registry values
 │   ├── MS Windows Installer fix (restart req'd)
 │   │       └─ Re-register the Windows Installer service
-│   ├── Office 365 quick repair — x86
+│   ├── Office 365 quick repair - x86
 │   │       └─ Trigger Office Click-to-Run quick repair for 32-bit Office
-│   ├── Office — remove + cleanup
+│   ├── Office - remove + cleanup
 │   │       └─ Uninstall Office and clean up residual files / registry
 │   ├── OneDrive sync fix
 │   │       └─ Reset the OneDrive sync client and clear cached state
 │   ├── SNMP install
 │   │       └─ Install the SNMP optional feature for managing SNMP-aware network devices
-│   ├── Software Center — failed update fix
+│   ├── Software Center - failed update fix
 │   │       └─ Clear stuck updates in Software Center and retry evaluation
 │   ├── Uninstall Citrix Workspace
 │   │       └─ Uninstall every trace of Citrix Receiver / Workspace
@@ -153,20 +153,20 @@ FSToolkit.Next
 │   ├── Uninstall Webex
 │   │       └─ Uninstall every trace of Cisco Webex
 │   └── Waves MaxxAudio Pro fix
-│           └─ Repair the Waves MaxxAudio Pro service / app — fixes Dell headset audio issues
+│           └─ Repair the Waves MaxxAudio Pro service / app - fixes Dell headset audio issues
 │
 ├── Computer Maintenance  (20)
 │   ├── AutoLogon user creds cleanup
 │   │       └─ Clears cached credentials that prevent O365 accounts from signing out cleanly
 │   ├── Backup user profile
 │   │       └─ Copy a user's folders + files to the designated backup share
-│   ├── Google Chrome — uninstall + cleanup
+│   ├── Google Chrome - uninstall + cleanup
 │   │       └─ Uninstall Chrome for all users and remove residual profile folders
 │   ├── Clear Teams cache
 │   │       └─ Kill the Teams process and clear its cache folders to fix sync / login issues
-│   ├── DELL Command Update — install
+│   ├── DELL Command Update - install
 │   │       └─ Install Dell Command | Update so driver scans can be triggered
-│   ├── DELL drivers — update (all or category)
+│   ├── DELL drivers - update (all or category)
 │   │       └─ Scan + install Dell driver updates
 │   ├── Advanced disk cleanup
 │   │       └─ Run cleanmgr with every cleanup preset + clear common temp + WinSxS component cleanup
@@ -176,21 +176,21 @@ FSToolkit.Next
 │   │       └─ Repair BGInfo when the wallpaper info shows garbled or is blank
 │   ├── Laptop battery status
 │   │       └─ Report laptop battery design vs current capacity, charge state, and cycle count
-│   ├── Network — reset (restart req'd)
+│   ├── Network - reset (restart req'd)
 │   │       └─ netsh int ip reset + winsock reset + flush DNS
-│   ├── Page file — adjust for RAM (restart req'd)
+│   ├── Page file - adjust for RAM (restart req'd)
 │   │       └─ Right-size the page file based on installed RAM
-│   ├── Page file — reset to default
+│   ├── Page file - reset to default
 │   │       └─ Set page file configuration back to system-managed default
 │   ├── Remove autologon settings
-│   │       └─ Delete Winlogon's DefaultUserName / DefaultPassword / AutoAdminLogon — removes kiosk-style autologon
+│   │       └─ Delete Winlogon's DefaultUserName / DefaultPassword / AutoAdminLogon - removes kiosk-style autologon
 │   ├── Remove old monitors from registry
 │   │       └─ Clean stale monitor entries in DISPLAY registry keys so Windows re-detects cleanly
 │   ├── Reset browser to default
 │   │       └─ Reset Chrome, IE, or Edge settings to defaults (clears extensions / cache / prefs)
 │   ├── Restore user profile
 │   │       └─ Copy a user's folders / files from the backup share back into C:\\Users\\<name>
-│   ├── Site not secure — fix (no restart)
+│   ├── Site not secure - fix (no restart)
 │   │       └─ Fix the 'site not secure' certificate issue affecting all browsers
 │   ├── Speed up shutdown
 │   │       └─ Lower WaitToKillServiceTimeout + HungAppTimeout so shutdowns complete faster
